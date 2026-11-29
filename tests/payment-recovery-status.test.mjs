@@ -44,6 +44,28 @@ test("unpaid attempted order remains pending", () => {
   assert.equal(result.retryAllowed, false);
 });
 
+test("provider-confirmed failed payments can unlock retry before the failure webhook updates the local attempt", () => {
+  const result = recoveryStatusFromOrder({
+    orderNumber: "SKK-123-ABCDEF",
+    paymentStatus: "UNPAID",
+    paymentAttempts: [{ status: "CREATED" }],
+  }, true, false);
+
+  assert.equal(result.status, "FAILED");
+  assert.equal(result.retryAllowed, true);
+});
+
+test("a dismissed Razorpay window with no provider payment is safely retryable as interrupted", () => {
+  const result = recoveryStatusFromOrder({
+    orderNumber: "SKK-123-ABCDEF",
+    paymentStatus: "UNPAID",
+    paymentAttempts: [{ status: "CREATED" }],
+  }, true, true);
+
+  assert.equal(result.status, "INTERRUPTED");
+  assert.equal(result.retryAllowed, true);
+});
+
 test("unpaid order without attempt requires review", () => {
   const result = recoveryStatusFromOrder({
     paymentStatus: "UNPAID",

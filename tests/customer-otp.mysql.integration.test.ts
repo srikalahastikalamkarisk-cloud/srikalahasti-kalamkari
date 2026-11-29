@@ -1,12 +1,16 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import type { NextRequest } from "next/server";
 import { hash } from "bcryptjs";
+import { decodeJwt, SignJWT } from "jose";
 import { msg91ConsumedTokenHash, msg91PendingRequestHash } from "../src/lib/customer-otp-core";
+import { CUSTOMER_SESSION_TTL_SECONDS } from "../src/lib/customer-auth-core";
+import { canRetryRazorpayOrder } from "../src/lib/payments/retry-eligibility";
+import { recoveryStatusFromOrder } from "../src/lib/payments/recovery-status";
 
 Object.defineProperty(globalThis, "AsyncLocalStorage", { value: AsyncLocalStorage, configurable: true });
 
@@ -44,11 +48,20 @@ env("MSG91_WIDGET_ID", "mock-widget-id");
 env("CUSTOMER_OTP_MAX_DAILY_SENDS", "100");
 const oldFetch = globalThis.fetch;
 let mockProviderMobile = "919876543210";
+let mockProviderAccessToken = "mock-provider-access-token-123456789";
+let mockProviderTokenByRequest = false;
+let mockProviderFailure = false;
+let mockProviderVerifyCalls = 0;
+const mockEmailDeliveries: Record<string, unknown>[] = [];
 globalThis.fetch = async (input, init) => {
   const url = new URL(String(input));
+  if (url.hostname === "api.resend.com" && url.pathname === "/emails") {
+    mockEmailDeliveries.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+    return Response.json({ id: `mock-email-${randomUUID()}` });
+  }
   if (url.hostname !== "control.msg91.com" && url.hostname !== "api.msg91.com") throw new Error("Unexpected network access in OTP tests");
   const payload = JSON.parse(String(init?.body ?? "{}")) as Record<string, string>;
-  if (url.pathname === "/api/v5/widget/verifyOtp") return Response.json({ type: payload.otp === "000000" ? "error" : "success", message: "mock-provider-access-token-123456789" });
+  if (url.pathname === "/api/v5/widget/verifyOtp") { mockProviderVerifyCalls += 1; return Response.json({ type: mockProviderFailure || payload.otp === "000000" ? "error" : "success", message: mockProviderTokenByRequest ? `mock-provider-access-token-${payload.reqId}` : mockProviderAccessToken }); }
   if (url.pathname === "/api/v5/widget/verifyAccessToken") return Response.json({ type: "success", message: mockProviderMobile });
   if (url.pathname === "/api/v5/widget/retryOtp") return Response.json({ type: "success", message: "retry send successfully" });
   if (url.pathname === "/api/v5/widget/sendOtp") return Response.json({ type: "success", message: `mock-request-${randomUUID()}` });
@@ -77,6 +90,15 @@ before(async () => {
   assert.equal(Number(actual[0].port), 33318);
   assert.equal(actual[0].databaseName, "skk_otp_mariadb114_verified_test");
   assert.match(actual[0].datadir, /skk-otp-mariadb114/);
+  const isolatedTestLimitKeys = [
+    `customer:otp-global-daily:${createHash("sha256").update(new Date().toISOString().slice(0, 10)).digest("hex")}`,
+    `customer:otp-send-aggregate:${createHash("sha256").update("all").digest("hex")}`,
+    `customer:otp-resend-aggregate:${createHash("sha256").update("all").digest("hex")}`,
+    `customer:otp-client-failure-aggregate:${createHash("sha256").update("all").digest("hex")}`,
+    `customer:otp-verify-aggregate:${createHash("sha256").update("all").digest("hex")}`,
+    `customer:login-ip:${createHash("sha256").update("unknown").digest("hex")}`,
+  ];
+  await db.paymentRateLimit.deleteMany({ where: { key: { in: isolatedTestLimitKeys } } });
   await db.storeSettings.upsert({ where: { id: "primary" }, create: { id: "primary", customerOtpEnabled: true }, update: { customerOtpEnabled: true } });
 });
 
@@ -88,6 +110,7 @@ after(async () => {
     const orders = await db.order.findMany({ where: { OR: [{ customerId: { in: ids } }, ...(emails.length ? [{ customerEmail: { in: emails } }] : [])] }, select: { id: true } });
     const orderIds = orders.map(row => row.id);
     if (orderIds.length) await db.orderItem.deleteMany({ where: { orderId: { in: orderIds } } });
+    if (orderIds.length) await db.paymentAttempt.deleteMany({ where: { orderId: { in: orderIds } } });
     if (orderIds.length) await db.order.deleteMany({ where: { id: { in: orderIds } } });
     await db.customerAddress.deleteMany({ where: { customerId: { in: ids } } });
     await db.customerVerificationToken.deleteMany({ where: { customerId: { in: ids } } });
@@ -136,6 +159,45 @@ test("OTP schema preserves customer, address, order, and order-item records whil
   assert.equal(persistedAddress?.customerId, customer.id);
   assert.equal(persistedOrder?.customerEmail, customer.email);
   assert.deepEqual(persistedOrder?.items[0].variantSnapshot, { label: "Indigo · Medium" });
+});
+
+test("provider-confirmed failed payment unlocks retry before webhook delivery without changing paid or inventory state", { skip: !urlValue }, async () => {
+  const customer = await makeCustomer({ normalizedPhone: `91${Math.floor(6000000000 + Math.random() * 3999999999)}` });
+  const order = await db.order.create({ data: {
+    id: `otp-test-payment-recovery-${randomUUID()}`,
+    orderNumber: `OTPTEST-${randomUUID()}`,
+    checkoutKey: randomUUID(),
+    customerId: customer.id,
+    customerName: customer.name,
+    customerEmail: "receipt@example.invalid",
+    customerPhone: "+919999999999",
+    address: "12 Payment Recovery Road",
+    city: "Chennai",
+    state: "Tamil Nadu",
+    pincode: "600001",
+    subtotal: "120.00",
+    shippingAmount: "0.00",
+    totalAmount: "120.00",
+    currency: "INR",
+    orderStatus: "PENDING",
+    paymentStatus: "UNPAID",
+    paymentMethod: "RAZORPAY",
+    items: { create: [{ productId: "recovery-test-product", productName: "Recovery Test Item", quantity: 1, unitPrice: "120.00", totalPrice: "120.00" }] },
+  } });
+  const razorpayOrderId = `order_${randomUUID().replaceAll("-", "")}`;
+  const attempt = await db.paymentAttempt.create({ data: { orderId: order.id, razorpayOrderId, amountPaise: 12000, currency: "INR", status: "CREATED" } });
+  const providerOrder = { id: razorpayOrderId, amount: 12000, amount_paid: 0, currency: "INR", status: "attempted", attempts: 2 };
+  const providerPayments = [1, 2].map(index => ({ id: `pay_retry${index}`, order_id: razorpayOrderId, amount: 12000, currency: "INR", captured: false, status: "failed" }));
+  const retryAllowed = canRetryRazorpayOrder({ expectedOrderId: razorpayOrderId, expectedAmountPaise: 12000, order: providerOrder, payments: providerPayments });
+  const result = recoveryStatusFromOrder({ orderNumber: order.orderNumber, orderStatus: "PENDING", paymentStatus: "UNPAID", paymentAttempts: [{ status: attempt.status }] }, retryAllowed, false);
+  assert.equal(result.status, "FAILED");
+  assert.equal(result.retryAllowed, true);
+  assert.equal((await db.order.findUnique({ where: { id: order.id } }))?.paymentStatus, "UNPAID");
+  assert.equal((await db.order.findUnique({ where: { id: order.id } }))?.inventoryStatus, "PENDING");
+  assert.equal((await db.paymentAttempt.findUnique({ where: { id: attempt.id } }))?.status, "CREATED");
+  const authorized = recoveryStatusFromOrder({ orderStatus: "PENDING", paymentStatus: "UNPAID", paymentAttempts: [{ status: "CREATED" }] }, canRetryRazorpayOrder({ expectedOrderId: razorpayOrderId, expectedAmountPaise: 12000, order: providerOrder, payments: [{ ...providerPayments[0], status: "authorized" }] }));
+  assert.equal(authorized.status, "PENDING");
+  assert.equal(authorized.retryAllowed, false);
 });
 
 test("unique mobile identities reject duplicate links and concurrent registrations", { skip: !urlValue }, async () => {
@@ -226,16 +288,26 @@ test("real OTP request and verification routes create a mobile-only account and 
   assert.ok(sendBody.requestId.startsWith("mock-request-"));
   const retried = await invoke(requestRoute, "/api/customer/otp/request", { body: { phone, action: "resend", requestId: sendBody.requestId } });
   assert.equal(retried.status, 200);
-  const invalid = await invoke(verifyRoute, "/api/customer/otp/verify", { body: { phone, requestId: sendBody.requestId, otp: "000000", flow: "register", name: "OTP Only Customer" } });
+  const phoneRateKey = `customer:otp-send-phone:${createHash("sha256").update(`91${phone}`).digest("hex")}`;
+  const dailyRateKey = `customer:otp-global-daily:${createHash("sha256").update(new Date().toISOString().slice(0, 10)).digest("hex")}`;
+  const dailyBeforeRejectedRequest = await db.paymentRateLimit.findUnique({ where: { key: dailyRateKey }, select: { count: true } });
+  const now = new Date();
+  await db.paymentRateLimit.upsert({ where: { key: phoneRateKey }, create: { key: phoneRateKey, count: 3, windowStart: now, expiresAt: new Date(now.getTime() + 15 * 60_000) }, update: { count: 3, windowStart: now, expiresAt: new Date(now.getTime() + 15 * 60_000) } });
+  const rateRejected = await invoke(requestRoute, "/api/customer/otp/request", { body: { phone: `91${phone}`, action: "send" } });
+  assert.equal(rateRejected.status, 429);
+  assert.equal((await db.paymentRateLimit.findUnique({ where: { key: dailyRateKey }, select: { count: true } }))?.count ?? null, dailyBeforeRejectedRequest?.count ?? null);
+  await db.paymentRateLimit.deleteMany({ where: { key: phoneRateKey } });
+  const invalid = await invoke(verifyRoute, "/api/customer/otp/verify", { body: { phone, requestId: sendBody.requestId, otp: "000000", termsAccepted: true } });
   assert.equal(invalid.status, 401);
   mockProviderMobile = "919999999999";
-  const mismatched = await invoke(verifyRoute, "/api/customer/otp/verify", { body: { phone, requestId: sendBody.requestId, otp: "123456", flow: "register", name: "OTP Only Customer" } });
+  const mismatched = await invoke(verifyRoute, "/api/customer/otp/verify", { body: { phone, requestId: sendBody.requestId, otp: "123456", termsAccepted: true } });
   assert.equal(mismatched.status, 401);
   const secondSend = await invoke(requestRoute, "/api/customer/otp/request", { body: { phone: `91${phone}`, action: "send" } });
   const secondSendBody = await secondSend.json() as { requestId: string };
-  otpTokenHashes.push(msg91PendingRequestHash(`91${phone}`, secondSendBody.requestId), msg91ConsumedTokenHash("mock-provider-access-token-123456789"));
+  mockProviderAccessToken = `mock-provider-access-token-${randomUUID()}`;
+  otpTokenHashes.push(msg91PendingRequestHash(`91${phone}`, secondSendBody.requestId), msg91ConsumedTokenHash(mockProviderAccessToken));
   mockProviderMobile = `91${phone}`;
-  const body = { phone, requestId: secondSendBody.requestId, otp: "123456", flow: "register", name: "OTP Only Customer" };
+  const body = { phone, requestId: secondSendBody.requestId, otp: "123456", termsAccepted: true };
   const verified = await invoke(verifyRoute, "/api/customer/otp/verify", { body });
   assert.equal(verified.status, 200);
   const response = await verified.json() as { emailVerificationRequired: boolean; returnTo: string };
@@ -247,10 +319,285 @@ test("real OTP request and verification routes create a mobile-only account and 
   assert.ok(customer);
   ids.push(customer!.id);
   assert.equal(customer!.email, null);
+  assert.equal(customer!.name, "Mobile customer");
   assert.equal(customer!.emailVerifiedAt, null);
   assert.ok(customer!.mobileVerifiedAt);
   const replay = await invoke(verifyRoute, "/api/customer/otp/verify", { body });
   assert.equal(replay.status, 401);
+});
+
+test("OTP login prioritizes verified owners over legacy collisions and covers signup, recovery, concurrency, OTP rejection, and 24-hour sessions", { skip: !urlValue }, async () => {
+  await db.storeSettings.update({ where: { id: "primary" }, data: { customerOtpEnabled: true, customerEmailLoginEnabled: true } });
+  const requestRoute = (await import("../src/app/api/customer/otp/request/route")).POST;
+  const verifyRoute = (await import("../src/app/api/customer/otp/verify/route")).POST;
+  const currentRoute = (await import("../src/app/api/customer/me/route")).GET;
+  const mobileAccountRoute = (await import("../src/app/api/customer/account/route")).GET;
+  const logoutRoute = (await import("../src/app/api/customer/logout/route")).POST;
+  const { CUSTOMER_COOKIE } = await import("../src/lib/customer-auth-core");
+  const registration = async (phone: string) => {
+    const sent = await invoke(requestRoute, "/api/customer/otp/request", { body: { phone, action: "send" } });
+    assert.equal(sent.status, 200);
+    const { requestId } = await sent.json() as { requestId: string };
+    otpTokenHashes.push(msg91PendingRequestHash(phone, requestId));
+    return requestId;
+  };
+  const newPhone = `91${Math.floor(6000000000 + Math.random() * 3999999999)}`;
+  const newRequest = await registration(newPhone);
+  mockProviderMobile = newPhone;
+  mockProviderAccessToken = `mock-provider-access-token-${randomUUID()}`;
+  otpTokenHashes.push(msg91ConsumedTokenHash(mockProviderAccessToken));
+  const created = await invoke(verifyRoute, "/api/customer/otp/verify", { body: { phone: newPhone, requestId: newRequest, otp: "123456", termsAccepted: true } });
+  assert.equal(created.status, 200);
+  const createdCookieHeader = created.headers.get("set-cookie") ?? "";
+  assert.match(createdCookieHeader, /HttpOnly/i);
+  assert.match(createdCookieHeader, /SameSite=Lax/i);
+  assert.match(createdCookieHeader, /Max-Age=86400/i);
+  const createdCookie = createdCookieHeader.split(";")[0];
+  const newCustomer = await db.customer.findUnique({ where: { normalizedPhone: newPhone } });
+  assert.ok(newCustomer);
+  ids.push(newCustomer!.id);
+  assert.equal(newCustomer!.email, null);
+  assert.equal(newCustomer!.name, "Mobile customer");
+  assert.equal(newCustomer!.mobileVerifiedAt instanceof Date, true);
+  const mobileProfile = await invoke(currentRoute, "/api/customer/me", { cookie: createdCookie });
+  assert.equal(mobileProfile.status, 200);
+  assert.equal(((await mobileProfile.json()) as { customer: { name: string } }).customer.name, "");
+  const mobileAccount = await invoke(mobileAccountRoute, "/api/customer/account", { cookie: createdCookie });
+  assert.equal(mobileAccount.status, 200);
+  assert.equal(((await mobileAccount.json()) as { profile: { email: string | null; emailVerifiedAt: Date | null; mobileVerifiedAt: Date | null } }).profile.email, null);
+
+  const { saveCheckoutCustomerDetails } = await import("../src/lib/checkout/save-customer-details");
+  const checkoutDetails = { name: "Checkout Test Name", phone: "9876543210", address: "14 Checkout Road, Test Area", landmark: "Near Test Hall", city: "Chennai", state: "Tamil Nadu", pincode: "600001" };
+  const { checkoutRequestSchema } = await import("../src/lib/checkout/order-validation");
+  assert.equal(checkoutRequestSchema.safeParse({ customer: { ...checkoutDetails, email: "" }, items: [{ productId: "test-product", quantity: 1 }], couponCode: null }).success, true);
+  assert.equal(checkoutRequestSchema.safeParse({ customer: { ...checkoutDetails, email: "delivery@example.invalid" }, items: [{ productId: "test-product", quantity: 1 }], couponCode: null }).success, true);
+  assert.equal(checkoutRequestSchema.safeParse({ customer: { ...checkoutDetails, email: "not-an-email" }, items: [{ productId: "test-product", quantity: 1 }], couponCode: null }).success, false);
+  await db.$transaction(tx => saveCheckoutCustomerDetails(tx, newCustomer!.id, checkoutDetails));
+  const updatedMobile = await db.customer.findUnique({ where: { id: newCustomer!.id } });
+  assert.equal(updatedMobile?.name, checkoutDetails.name);
+  assert.equal(updatedMobile?.phone, `+${newPhone}`);
+  assert.equal(updatedMobile?.normalizedPhone, newPhone);
+  const savedAddress = await db.customerAddress.findFirst({ where: { customerId: newCustomer!.id, address: checkoutDetails.address } });
+  assert.equal(savedAddress?.name, checkoutDetails.name);
+  assert.equal(savedAddress?.phone, checkoutDetails.phone);
+  await db.$transaction(tx => saveCheckoutCustomerDetails(tx, newCustomer!.id, { ...checkoutDetails, name: "Changed Shipping Name", address: "15 Other Checkout Road, Test Area" }));
+  assert.equal((await db.customer.findUnique({ where: { id: newCustomer!.id } }))?.name, checkoutDetails.name);
+
+  const existingProfile = await makeCustomer({ normalizedPhone: `91${Math.floor(6000000000 + Math.random() * 3999999999)}` });
+  await db.$transaction(tx => saveCheckoutCustomerDetails(tx, existingProfile.id, { ...checkoutDetails, address: "16 Existing Profile Road, Test Area" }));
+  assert.equal((await db.customer.findUnique({ where: { id: existingProfile.id } }))?.name, existingProfile.name);
+  assert.equal((await db.customer.findUnique({ where: { id: existingProfile.id } }))?.normalizedPhone, existingProfile.normalizedPhone);
+
+  env("EMAIL_PROVIDER", "resend");
+  env("RESEND_API_KEY", "mock-resend-key-not-a-real-secret");
+  env("PASSWORD_RESET_EMAIL_FROM", "Srikalahasti Test <accounts@example.invalid>");
+  env("NODE_ENV", "development");
+  env("APP_BASE_URL", "http://localhost:3000");
+  const credentialsRoute = (await import("../src/app/api/customer/account/credentials/route")).POST;
+  const verificationRoute = (await import("../src/app/api/customer/verify/route")).POST;
+  const linkedEmail = email();
+  const linkedPassword = "mobile-customer-email-password";
+  const linked = await invoke(credentialsRoute, "/api/customer/account/credentials", { cookie: createdCookie, body: { email: linkedEmail, password: linkedPassword, confirmPassword: linkedPassword } });
+  assert.equal(linked.status, 200);
+  assert.equal(mockEmailDeliveries.length, 1);
+  const verifyText = String(mockEmailDeliveries[0].text);
+  const verifyUrlMatch = verifyText.match(/http:\/\/localhost:3000\/verify-email\?token=[^\s]+/);
+  assert.ok(verifyUrlMatch);
+  const verificationToken = new URL(verifyUrlMatch![0]).searchParams.get("token");
+  assert.ok(verificationToken);
+  assert.equal((await db.customer.findUnique({ where: { id: newCustomer!.id } }))?.emailVerifiedAt, null);
+  const accountWithUnverifiedEmail = await invoke(mobileAccountRoute, "/api/customer/account", { cookie: createdCookie });
+  assert.equal(accountWithUnverifiedEmail.status, 200);
+  const linkedAccount = await accountWithUnverifiedEmail.json() as { profile: { email: string | null; emailVerifiedAt: Date | null; mobileVerifiedAt: Date | null } };
+  assert.equal(linkedAccount.profile.email, linkedEmail);
+  assert.equal(linkedAccount.profile.emailVerifiedAt, null);
+  assert.ok(linkedAccount.profile.mobileVerifiedAt);
+  const verifiedEmail = await invoke(verificationRoute, "/api/customer/verify", { body: { token: verificationToken } });
+  assert.equal(verifiedEmail.status, 200);
+  assert.ok((await db.customer.findUnique({ where: { id: newCustomer!.id } }))?.emailVerifiedAt);
+  const emailLogin = await invoke((await import("../src/app/api/customer/login/route")).POST, "/api/customer/login", { body: { email: linkedEmail, password: linkedPassword } });
+  assert.equal(emailLogin.status, 200);
+
+  const registerRoute = (await import("../src/app/api/customer/register/route")).POST;
+  const resendVerificationRoute = (await import("../src/app/api/customer/resend-verification/route")).POST;
+  const forgotPasswordRoute = (await import("../src/app/api/customer/forgot-password/route")).POST;
+  const emailOnly = email();
+  const emailOnlyPassword = "EmailOnlyTest123!";
+  const emailRegistration = await invoke(registerRoute, "/api/customer/register", { body: { name: "Email Test Customer", email: emailOnly, password: emailOnlyPassword, confirmPassword: emailOnlyPassword, termsAccepted: true } });
+  assert.equal(emailRegistration.status, 200);
+  const emailOnlyCustomer = await db.customer.findUnique({ where: { email: emailOnly } });
+  assert.ok(emailOnlyCustomer);
+  ids.push(emailOnlyCustomer!.id);
+  assert.equal(emailOnlyCustomer!.emailVerifiedAt, null);
+  const emailBeforeResend = mockEmailDeliveries.length;
+  const resentVerification = await invoke(resendVerificationRoute, "/api/customer/resend-verification", { body: { email: emailOnly } });
+  assert.equal(resentVerification.status, 200);
+  assert.equal(mockEmailDeliveries.length, emailBeforeResend + 1);
+  const resentText = String(mockEmailDeliveries.at(-1)?.text);
+  const resentUrl = resentText.match(/http:\/\/localhost:3000\/verify-email\?token=[^\s]+/)?.[0];
+  assert.ok(resentUrl);
+  const resentToken = new URL(resentUrl!).searchParams.get("token");
+  assert.ok(resentToken);
+  const resentVerificationResult = await invoke(verificationRoute, "/api/customer/verify", { body: { token: resentToken } });
+  assert.equal(resentVerificationResult.status, 200);
+  assert.ok((await db.customer.findUnique({ where: { id: emailOnlyCustomer!.id } }))?.emailVerifiedAt);
+
+  const emailBeforeReset = mockEmailDeliveries.length;
+  const forgotPassword = await invoke(forgotPasswordRoute, "/api/customer/forgot-password", { body: { email: emailOnly } });
+  assert.equal(forgotPassword.status, 200);
+  assert.equal(mockEmailDeliveries.length, emailBeforeReset + 1);
+  const resetText = String(mockEmailDeliveries.at(-1)?.text);
+  const resetUrl = resetText.match(/http:\/\/localhost:3000\/reset-password#[^\s]+/)?.[0];
+  assert.ok(resetUrl);
+  const resetToken = new URL(resetUrl!).hash.slice(1).split("=").at(-1);
+  assert.ok(resetToken);
+  const resetPasswordRoute = (await import("../src/app/api/customer/reset-password/route")).POST;
+  const resetPassword = "EmailResetTest456!";
+  const resetResult = await invoke(resetPasswordRoute, "/api/customer/reset-password", { body: { token: resetToken, password: resetPassword } });
+  assert.equal(resetResult.status, 200);
+  const emailLoginAfterReset = await invoke((await import("../src/app/api/customer/login/route")).POST, "/api/customer/login", { body: { email: emailOnly, password: resetPassword } });
+  assert.equal(emailLoginAfterReset.status, 200);
+
+  const existingPhone = `91${Math.floor(6000000000 + Math.random() * 3999999999)}`;
+  const existing = await makeCustomer({ normalizedPhone: existingPhone });
+  const existingRequest = await registration(existingPhone);
+  mockProviderMobile = existingPhone;
+  mockProviderAccessToken = `mock-provider-access-token-${randomUUID()}`;
+  otpTokenHashes.push(msg91ConsumedTokenHash(mockProviderAccessToken));
+  const providerCallsBeforeSessionRead = mockProviderVerifyCalls;
+  const existingLogin = await invoke(verifyRoute, "/api/customer/otp/verify", { body: { phone: existingPhone, requestId: existingRequest, otp: "123456" } });
+  assert.equal(existingLogin.status, 200);
+  const existingCookie = (existingLogin.headers.get("set-cookie") ?? "").split(";")[0];
+  const payload = decodeJwt(existingCookie.slice(CUSTOMER_COOKIE.length + 1));
+  assert.equal((payload.exp ?? 0) - (payload.iat ?? 0), CUSTOMER_SESSION_TTL_SECONDS);
+  assert.equal((await invoke(currentRoute, "/api/customer/me", { cookie: existingCookie })).status, 200);
+  assert.equal((await invoke(currentRoute, "/api/customer/me", { cookie: existingCookie })).status, 200);
+  assert.equal(mockProviderVerifyCalls, providerCallsBeforeSessionRead + 1);
+
+  const collisionPhone = `91${Math.floor(6000000000 + Math.random() * 3999999999)}`;
+  const verifiedOwner = await makeCustomer({ normalizedPhone: collisionPhone });
+  const legacyOwners = await Promise.all([0, 1].map(index => db.customer.create({ data: {
+    id: `otp-test-${randomUUID()}`,
+    name: `Legacy Collision ${index}`,
+    email: email(),
+    phone: `+91 ${collisionPhone.slice(2, 7)}-${collisionPhone.slice(7)}`,
+    normalizedPhone: null,
+    mobileVerifiedAt: null,
+    passwordHash: "fixture",
+  } })));
+  ids.push(...legacyOwners.map(owner => owner.id));
+  const verifiedAddress = await db.customerAddress.create({ data: { customerId: verifiedOwner.id, name: verifiedOwner.name, phone: `+${collisionPhone}`, address: "21 Verified Owner Street", city: "Chennai", state: "Tamil Nadu", pincode: "600001" } });
+  const legacyAddresses = await Promise.all(legacyOwners.map((owner, index) => db.customerAddress.create({ data: { customerId: owner.id, name: owner.name, phone: `+${collisionPhone}`, address: `${31 + index} Legacy Private Street`, city: "Chennai", state: "Tamil Nadu", pincode: "600001" } })));
+  const verifiedOrder = await db.order.create({ data: { id: `otp-test-order-${randomUUID()}`, orderNumber: `OTPTEST-${randomUUID()}`, customerName: verifiedOwner.name, customerEmail: verifiedOwner.email!, customerId: verifiedOwner.id, customerPhone: `+${collisionPhone}`, address: "21 Verified Owner Street", city: "Chennai", state: "Tamil Nadu", pincode: "600001", subtotal: "100.00", totalAmount: "100.00" } });
+  const legacyOrders = await Promise.all(legacyOwners.map((owner, index) => db.order.create({ data: { id: `otp-test-order-${randomUUID()}`, orderNumber: `OTPTEST-${randomUUID()}`, customerName: owner.name, customerEmail: owner.email!, customerId: owner.id, customerPhone: `+${collisionPhone}`, address: `${31 + index} Legacy Private Street`, city: "Chennai", state: "Tamil Nadu", pincode: "600001", subtotal: "200.00", totalAmount: "200.00" } })));
+  const collisionRequest = await registration(collisionPhone);
+  mockProviderMobile = collisionPhone;
+  mockProviderAccessToken = `mock-provider-access-token-${randomUUID()}`;
+  otpTokenHashes.push(msg91ConsumedTokenHash(mockProviderAccessToken));
+  const collisionLogin = await invoke(verifyRoute, "/api/customer/otp/verify", { body: { phone: collisionPhone, requestId: collisionRequest, otp: "123456", termsAccepted: true } });
+  assert.equal(collisionLogin.status, 200);
+  const collisionCookie = (collisionLogin.headers.get("set-cookie") ?? "").split(";")[0];
+  assert.equal(decodeJwt(collisionCookie.slice(CUSTOMER_COOKIE.length + 1)).sub, verifiedOwner.id);
+  const collisionProfileResponse = await invoke(currentRoute, "/api/customer/me", { cookie: collisionCookie });
+  assert.equal(((await collisionProfileResponse.json()) as { customer: { id: string } }).customer.id, verifiedOwner.id);
+  const accountRoute = (await import("../src/app/api/customer/account/route")).GET;
+  const accountResponse = await invoke(accountRoute, "/api/customer/account", { cookie: collisionCookie });
+  assert.equal(accountResponse.status, 200);
+  const visibleAccount = await accountResponse.json() as { addresses: { id: string }[]; orders: { id: string }[] };
+  assert.deepEqual(visibleAccount.addresses.map(address => address.id), [verifiedAddress.id]);
+  assert.deepEqual(visibleAccount.orders.map(order => order.id), [verifiedOrder.id]);
+  const preservedLegacyOwners = await db.customer.findMany({ where: { id: { in: legacyOwners.map(owner => owner.id) } }, select: { id: true, phone: true, normalizedPhone: true, mobileVerifiedAt: true } });
+  assert.equal(preservedLegacyOwners.length, 2);
+  assert.ok(preservedLegacyOwners.every(owner => owner.normalizedPhone === null && owner.mobileVerifiedAt === null && owner.phone === `+91 ${collisionPhone.slice(2, 7)}-${collisionPhone.slice(7)}`));
+  assert.equal(await db.customerAddress.count({ where: { id: { in: legacyAddresses.map(address => address.id) } } }), 2);
+  assert.equal(await db.order.count({ where: { id: { in: legacyOrders.map(order => order.id) } } }), 2);
+
+  const expiredToken = await new SignJWT({ role: "customer", sv: existing.sessionVersion }).setProtectedHeader({ alg: "HS256" }).setSubject(existing.id).setIssuedAt(Math.floor(Date.now() / 1000) - CUSTOMER_SESSION_TTL_SECONDS - 1).setExpirationTime(Math.floor(Date.now() / 1000) - 1).sign(new TextEncoder().encode(process.env.CUSTOMER_SESSION_SECRET));
+  assert.equal((await invoke(currentRoute, "/api/customer/me", { cookie: `${CUSTOMER_COOKIE}=${expiredToken}` })).status, 401);
+  const logout = await invoke(logoutRoute, "/api/customer/logout", { method: "POST", cookie: existingCookie });
+  assert.match(logout.headers.get("set-cookie") ?? "", /Max-Age=0/i);
+  assert.equal((await invoke(currentRoute, "/api/customer/me", { cookie: existingCookie })).status, 401);
+  assert.equal((await invoke(currentRoute, "/api/customer/me")).status, 401);
+
+  const concurrentPhone = `91${Math.floor(6000000000 + Math.random() * 3999999999)}`;
+  const concurrentRequest = await registration(concurrentPhone);
+  const secondConcurrentRequest = await registration(concurrentPhone);
+  mockProviderMobile = concurrentPhone;
+  mockProviderTokenByRequest = true;
+  const concurrentBodies = [concurrentRequest, secondConcurrentRequest].map(requestId => ({ phone: concurrentPhone, requestId, otp: "123456", termsAccepted: true }));
+  const concurrentResults = await Promise.all(concurrentBodies.map(body => invoke(verifyRoute, "/api/customer/otp/verify", { body })));
+  mockProviderTokenByRequest = false;
+  otpTokenHashes.push(...[concurrentRequest, secondConcurrentRequest].map(requestId => msg91ConsumedTokenHash(`mock-provider-access-token-${requestId}`)));
+  assert.ok(concurrentResults.some(result => result.status === 200));
+  assert.ok(concurrentResults.every(result => result.status === 200 || result.status === 401));
+  assert.equal(await db.customer.count({ where: { normalizedPhone: concurrentPhone } }), 1);
+  const concurrentCustomer = await db.customer.findUnique({ where: { normalizedPhone: concurrentPhone }, select: { id: true } });
+  if (concurrentCustomer) ids.push(concurrentCustomer.id);
+
+  const expiredPhone = `91${Math.floor(6000000000 + Math.random() * 3999999999)}`;
+  const expiredRequestId = `expired-${randomUUID()}`;
+  const expiredHash = msg91PendingRequestHash(expiredPhone, expiredRequestId);
+  otpTokenHashes.push(expiredHash);
+  await db.customerOtpAccessToken.create({ data: { id: randomUUID(), tokenHash: expiredHash, expiresAt: new Date(Date.now() - 1000) } });
+  assert.equal((await invoke(verifyRoute, "/api/customer/otp/verify", { body: { phone: expiredPhone, requestId: expiredRequestId, otp: "123456" } })).status, 401);
+
+  const unverifiedPhone = `91${Math.floor(6000000000 + Math.random() * 3999999999)}`;
+  const unverified = await db.customer.create({ data: { id: `otp-test-${randomUUID()}`, name: "Unverified Legacy", email: email(), phone: `+${unverifiedPhone}`, normalizedPhone: unverifiedPhone, passwordHash: "fixture", mobileVerifiedAt: null } });
+  ids.push(unverified.id);
+  const unverifiedRequest = await registration(unverifiedPhone);
+  mockProviderMobile = unverifiedPhone;
+  mockProviderAccessToken = `mock-provider-access-token-${randomUUID()}`;
+  otpTokenHashes.push(msg91ConsumedTokenHash(mockProviderAccessToken));
+  const unverifiedAttempt = await invoke(verifyRoute, "/api/customer/otp/verify", { body: { phone: unverifiedPhone, requestId: unverifiedRequest, otp: "123456" } });
+  assert.equal(unverifiedAttempt.status, 403);
+  assert.equal(await db.customer.count({ where: { normalizedPhone: unverifiedPhone } }), 1);
+  assert.equal(unverifiedAttempt.headers.get("set-cookie"), null);
+
+  const legacyPhone = "+91 98765-43210";
+  const legacyOwner = await db.customer.create({ data: { id: `otp-test-${randomUUID()}`, name: "Legacy Formatted Phone", email: email(), phone: legacyPhone, passwordHash: "fixture" } });
+  ids.push(legacyOwner.id);
+  const legacyDigits = `91${Math.floor(6000000000 + Math.random() * 3999999999)}`;
+  const legacyLocalPhone = `+91 ${legacyDigits.slice(2, 7)}-${legacyDigits.slice(7)}`;
+  const legacyOtpOwner = await db.customer.create({ data: { id: `otp-test-${randomUUID()}`, name: "Legacy OTP Phone", email: email(), phone: legacyLocalPhone, passwordHash: "fixture" } });
+  ids.push(legacyOtpOwner.id);
+  const legacyOtpRequest = await registration(legacyDigits);
+  mockProviderMobile = legacyDigits;
+  mockProviderAccessToken = `mock-provider-access-token-${randomUUID()}`;
+  otpTokenHashes.push(msg91ConsumedTokenHash(mockProviderAccessToken));
+  const legacyOtpAttempt = await invoke(verifyRoute, "/api/customer/otp/verify", { body: { phone: legacyDigits, requestId: legacyOtpRequest, otp: "123456" } });
+  assert.equal(legacyOtpAttempt.status, 403);
+  assert.equal(await db.customer.count({ where: { normalizedPhone: legacyDigits } }), 0);
+  assert.equal((await db.customer.findUnique({ where: { id: legacyOtpOwner.id } }))?.phone, legacyLocalPhone);
+  const registerRouteForDuplicate = (await import("../src/app/api/customer/register/route")).POST;
+  const duplicateRegistration = await invoke(registerRouteForDuplicate, "/api/customer/register", { body: { name: "Duplicate Phone", email: email(), phone: "919876543210", password: "local-test-password", confirmPassword: "local-test-password", termsAccepted: true } });
+  assert.equal(duplicateRegistration.status, 409);
+  const duplicateBody = await duplicateRegistration.json() as { code: string; mobileOtpAvailable: boolean };
+  assert.equal(duplicateBody.code, "MOBILE_ALREADY_REGISTERED");
+  assert.equal(duplicateBody.mobileOtpAvailable, true);
+
+  const providerFailurePhone = `91${Math.floor(6000000000 + Math.random() * 3999999999)}`;
+  const providerFailureRequest = await registration(providerFailurePhone);
+  mockProviderMobile = providerFailurePhone;
+  mockProviderFailure = true;
+  const providerFailure = await invoke(verifyRoute, "/api/customer/otp/verify", { body: { phone: providerFailurePhone, requestId: providerFailureRequest, otp: "123456" } });
+  mockProviderFailure = false;
+  assert.equal(providerFailure.status, 401);
+  assert.equal(await db.customer.count({ where: { normalizedPhone: providerFailurePhone } }), 0);
+
+  env("TRUSTED_PROXY_IP_HEADER", "");
+  const aggregatePhone = `91${Math.floor(6000000000 + Math.random() * 3999999999)}`;
+  const aggregateRequest = await registration(aggregatePhone);
+  const aggregateKey = `customer:otp-verify-aggregate:${createHash("sha256").update("all").digest("hex")}`;
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 15 * 60_000);
+  await db.paymentRateLimit.upsert({ where: { key: aggregateKey }, create: { key: aggregateKey, count: 500, windowStart: now, expiresAt }, update: { count: 500, windowStart: now, expiresAt } });
+  mockProviderMobile = aggregatePhone;
+  mockProviderAccessToken = `mock-provider-access-token-${randomUUID()}`;
+  const providerCallsBeforeLimit = mockProviderVerifyCalls;
+  const aggregateLimited = await invoke(verifyRoute, "/api/customer/otp/verify", { body: { phone: aggregatePhone, requestId: aggregateRequest, otp: "123456" } });
+  assert.equal(aggregateLimited.status, 429);
+  assert.equal(mockProviderVerifyCalls, providerCallsBeforeLimit);
+  await db.paymentRateLimit.deleteMany({ where: { key: aggregateKey } });
 });
 
 test("real admin controls support both, OTP-only and email-only modes, reject both-off, and preserve sessions", { skip: !urlValue }, async () => {

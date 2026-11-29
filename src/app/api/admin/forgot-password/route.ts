@@ -6,13 +6,14 @@ import { prisma } from "@/lib/prisma";
 import { checkAdminPasswordResetLimit } from "@/lib/admin/password-reset-rate-limit";
 import { createAdminResetToken, ADMIN_RESET_TOKEN_TTL_MS } from "@/lib/admin/password-reset-core";
 import { getResetEmailConfig, sendAdminPasswordResetEmail } from "@/lib/admin/password-reset-email";
+import { trustedClientIp } from "@/lib/customer-otp";
 
 export const runtime = "nodejs";
 const emailSchema = z.object({ email: z.email().max(254) });
 const genericResponse = () => NextResponse.json({ message: "If an administrator account matches that email, a reset link will be sent shortly." });
 
 function clientAddress(request: NextRequest) {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim().slice(0, 128) || "unknown";
+  return trustedClientIp(request) || "unknown";
 }
 
 function safeDiagnostic(stage: string, error?: unknown) {

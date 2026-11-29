@@ -7,7 +7,7 @@ import { createCustomerSession } from "@/lib/customer-auth";
 import { CUSTOMER_COOKIE, CUSTOMER_SESSION_TTL_SECONDS } from "@/lib/customer-auth-core";
 import { customerLoginSchema } from "@/lib/customer-login-input";
 import { customerRateAllowed } from "@/lib/customer-rate-limit";
-import { customerAuthMethods } from "@/lib/customer-otp";
+import { customerAuthMethods, trustedClientIp } from "@/lib/customer-otp";
 
 export const runtime = "nodejs";
 
@@ -70,12 +70,11 @@ export async function POST(request: NextRequest) {
     diagnostic(requestId, { stage: "validation", zodPassed: true });
 
     const email = body.data.email;
-    const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-    const [ipAllowed, emailAllowed] = await Promise.all([
-      customerRateAllowed("login-ip", address, 30, 15 * 60000),
-      customerRateAllowed("login-email", email, 12, 15 * 60000),
-    ]);
-    if (!ipAllowed || !emailAllowed) {
+    const address = trustedClientIp(request);
+    const emailAllowed = await customerRateAllowed("login-email", email, 12, 15 * 60000);
+    const ipAllowed = emailAllowed && address ? await customerRateAllowed("login-ip", address, 30, 15 * 60000) : true;
+    const aggregateAllowed = emailAllowed && ipAllowed ? await customerRateAllowed("login-aggregate", "all", 200, 15 * 60000) : true;
+    if (!emailAllowed || !ipAllowed || !aggregateAllowed) {
       diagnostic(requestId, { stage: "rate_limit", allowed: false, customerLookupExecuted: false, passwordVerificationExecuted: false, sessionCreationReached: false });
       return reply(requestId, 429, "rate_limited", { error: "Too many attempts. Please wait before trying again." });
     }

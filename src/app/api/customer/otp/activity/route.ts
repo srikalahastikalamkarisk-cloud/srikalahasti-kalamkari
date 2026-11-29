@@ -13,11 +13,14 @@ export async function POST(request: NextRequest) {
   const phone = body && typeof body === "object" ? normalizeIndianMobile((body as Record<string, unknown>).phone) : null;
   if (!phone) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   const ip = trustedClientIp(request);
-  const [numberAllowed, ipAllowed] = await Promise.all([
-    customerRateAllowed("otp-client-failure-phone", phone, 8, 15 * 60_000),
-    ip ? customerRateAllowed("otp-client-failure-ip", ip, 30, 15 * 60_000) : Promise.resolve(true),
-  ]);
+  const numberAllowed = await customerRateAllowed("otp-client-failure-phone", phone, 8, 15 * 60_000);
+  const ipAllowed = ip ? await customerRateAllowed("otp-client-failure-ip", ip, 30, 15 * 60_000) : true;
   if (!numberAllowed || !ipAllowed) {
+    await recordOtpActivity(phone, "rate_limited", "client_failure_report");
+    return NextResponse.json({ error: "Rate limited." }, { status: 429 });
+  }
+  const aggregateAllowed = await customerRateAllowed("otp-client-failure-aggregate", "all", 200, 15 * 60_000);
+  if (!aggregateAllowed) {
     await recordOtpActivity(phone, "rate_limited", "client_failure_report");
     return NextResponse.json({ error: "Rate limited." }, { status: 429 });
   }

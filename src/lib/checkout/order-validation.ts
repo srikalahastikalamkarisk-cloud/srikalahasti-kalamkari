@@ -3,7 +3,7 @@ import { z } from "zod";
 export const customerSchema = z.object({
   name: z.string().trim().min(2).max(191),
   phone: z.string().regex(/^[6-9][0-9]{9}$/),
-  email: z.email().max(191),
+  email: z.union([z.literal(""), z.email().max(191)]),
   address: z.string().trim().min(10).max(2000),
   landmark: z.string().trim().max(191).optional().default(""),
   city: z.string().trim().min(2).max(191),

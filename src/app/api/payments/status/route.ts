@@ -9,6 +9,7 @@ import { checkPaymentRecoveryRateLimit } from "@/lib/payments/rate-limit";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { getRazorpayClient } from "@/lib/payments/razorpay";
 import { canRetryRazorpayOrder } from "@/lib/payments/retry-eligibility";
+import { matchRecoveryProviderOrder } from "@/lib/payments/match-recovery-order";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,6 +50,11 @@ export async function POST(request: NextRequest) {
         customerEmail: true,
         customerId: true,
         orderNumber: true,
+        subtotal: true,
+        shippingAmount: true,
+        discountAmount: true,
+        couponCode: true,
+        totalAmount: true,
         paymentStatus: true,
         orderStatus: true,
         items: {
@@ -120,10 +126,44 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const latestAttempt = order.paymentAttempts[0];
+    let latestAttempt = order.paymentAttempts[0];
     let recoveredPaid = false;
     let retryAllowed = false;
     let interrupted = false;
+    if (
+      order.paymentStatus !== "PAID" &&
+      latestAttempt &&
+      !latestAttempt.razorpayOrderId &&
+      ["CREATING", "CREATE_FAILED"].includes(latestAttempt.status)
+    ) {
+      try {
+        const razorpay = getRazorpayClient();
+        const providerOrders = await razorpay.orders.all({ receipt: order.orderNumber, count: 100, skip: 0 });
+        const matchedOrder = matchRecoveryProviderOrder({
+          orders: providerOrders.items,
+          receipt: order.orderNumber,
+          internalOrderId: order.id,
+          checkoutKey: body.checkoutKey,
+          amountPaise: latestAttempt.amountPaise,
+        });
+        if (matchedOrder && typeof matchedOrder.id === "string") {
+          const attached = await prisma.$transaction(async tx => {
+            await tx.$queryRaw<Array<{ id: string }>>`
+              SELECT id FROM \`Order\` WHERE id = ${order.id} FOR UPDATE
+            `;
+            const lockedOrder = await tx.order.findUnique({ where: { id: order.id } });
+            const lockedAttempt = await tx.paymentAttempt.findUnique({ where: { id: latestAttempt!.id } });
+            if (!lockedOrder || !lockedAttempt || lockedOrder.orderStatus !== "PENDING" || lockedOrder.paymentStatus !== "UNPAID" || lockedAttempt.razorpayOrderId || !lockedOrder.totalAmount.mul(100).equals(lockedAttempt.amountPaise) || lockedAttempt.currency !== "INR") return false;
+            await tx.paymentAttempt.update({ where: { id: lockedAttempt.id }, data: { razorpayOrderId: matchedOrder.id as string, status: "CREATED" } });
+            await tx.order.update({ where: { id: lockedOrder.id }, data: { razorpayOrderId: matchedOrder.id as string } });
+            return true;
+          }, { isolationLevel: "ReadCommitted", maxWait: 10000, timeout: 20000 });
+          if (attached) latestAttempt = { ...latestAttempt, razorpayOrderId: matchedOrder.id as string, status: "CREATED" };
+        }
+      } catch {
+        // Keep ambiguous or unreachable provider orders locked for a later check.
+      }
+    }
     if (
       order.paymentStatus !== "PAID" &&
       latestAttempt?.razorpayOrderId &&
@@ -245,7 +285,7 @@ export async function POST(request: NextRequest) {
           order: providerOrder,
           payments: providerPayments.items,
         });
-        interrupted = retryAllowed && latestAttempt.status === "CREATED";
+        interrupted = retryAllowed && latestAttempt.status === "CREATED" && providerPayments.items.length === 0;
       } catch {
         // Fail closed. A provider lookup failure must never authorize a retry.
       }
@@ -287,8 +327,13 @@ export async function POST(request: NextRequest) {
         currentAttempt.razorpayOrderId === latestAttempt.razorpayOrderId);
 
     const result = {
-      ...recoveryStatusFromOrder(currentOrder, retryAllowed),
+      ...recoveryStatusFromOrder(currentOrder, retryAllowed, interrupted),
       orderNumber: order.orderNumber,
+      subtotalPaise: Math.round(Number(order.subtotal) * 100),
+      shippingPaise: Math.round(Number(order.shippingAmount) * 100),
+      discountPaise: Math.round(Number(order.discountAmount) * 100),
+      couponCode: order.couponCode,
+      totalPaise: Math.round(Number(order.totalAmount) * 100),
       items: order.items.map(item => ({
         productId: item.productId,
         variantId: item.variantId ?? null,

@@ -4,10 +4,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { isValidRequestOrigin } from "@/lib/request-origin";
 import { prisma } from "@/lib/prisma";
 import { getCurrentCustomer, createCustomerSession } from "@/lib/customer-auth";
-import { CUSTOMER_COOKIE, CUSTOMER_SESSION_TTL_SECONDS } from "@/lib/customer-auth-core";
+import { CUSTOMER_COOKIE, CUSTOMER_SESSION_TTL_SECONDS, MOBILE_CUSTOMER_NAME_PLACEHOLDER } from "@/lib/customer-auth-core";
 import { customerRateAllowed } from "@/lib/customer-rate-limit";
 import { customerOtpEnabled, recordOtpActivity, trustedClientIp } from "@/lib/customer-otp";
-import { z } from "zod";
 import { msg91ConsumedTokenHash, msg91PendingRequestHash, normalizeIndianMobile, verifyMsg91AccessToken, verifyMsg91Otp } from "@/lib/customer-otp-core";
 
 export const runtime = "nodejs";
@@ -32,11 +31,14 @@ export async function POST(request: NextRequest) {
   if (!pendingRequest || pendingRequest.expiresAt <= new Date()) return NextResponse.json({ error: "This verification attempt expired. Request a new code." }, { status: 401 });
   const current = await getCurrentCustomer();
   const ip = trustedClientIp(request);
-  const [phoneAllowed, ipAllowed] = await Promise.all([
-    customerRateAllowed("otp-verify-phone", phone, 10, 15 * 60_000),
-    ip ? customerRateAllowed("otp-verify-ip", ip, 30, 15 * 60_000) : Promise.resolve(true),
-  ]);
+  const phoneAllowed = await customerRateAllowed("otp-verify-phone", phone, 10, 15 * 60_000);
+  const ipAllowed = ip ? await customerRateAllowed("otp-verify-ip", ip, 30, 15 * 60_000) : true;
   if (!phoneAllowed || !ipAllowed) {
+    await recordOtpActivity(phone, "rate_limited", "verification");
+    return NextResponse.json({ error: "Too many attempts. Please wait and try again." }, { status: 429 });
+  }
+  const aggregateAllowed = await customerRateAllowed("otp-verify-aggregate", "all", 500, 15 * 60_000);
+  if (!aggregateAllowed) {
     await recordOtpActivity(phone, "rate_limited", "verification");
     return NextResponse.json({ error: "Too many attempts. Please wait and try again." }, { status: 429 });
   }
@@ -79,26 +81,34 @@ export async function POST(request: NextRequest) {
         return tx.customer.update({ where: { id: current.id }, data: { phone: `+${phone}`, normalizedPhone: phone, mobileVerifiedAt: new Date(), lastLoginAt: new Date(), lastLoginMethod: "mobile_otp", sessionVersion: { increment: 1 } } });
       });
     } else {
-      customer = await prisma.customer.findUnique({ where: { normalizedPhone: phone } });
+      customer = await prisma.customer.findFirst({
+        where: { normalizedPhone: phone, mobileVerifiedAt: { not: null } },
+      });
       if (!customer) {
-        const input = z.object({ flow: z.literal("register"), name: z.string().trim().min(2).max(120), email: z.union([z.literal(""), z.string().trim().email().max(191)]).optional() }).safeParse(body);
-        if (!input.success) {
+        const matchingPhone = await prisma.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM Customer
+          WHERE normalizedPhone = ${phone}
+            OR CASE
+              WHEN CHAR_LENGTH(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '')) = 10
+                THEN CONCAT('91', REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', ''))
+              ELSE REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '')
+            END = ${phone}
+          ORDER BY (mobileVerifiedAt IS NOT NULL) DESC, (normalizedPhone = ${phone}) DESC, id ASC
+          LIMIT 1
+        `;
+        customer = matchingPhone[0] ? await prisma.customer.findUnique({ where: { id: matchingPhone[0].id } }) : null;
+      }
+      if (!customer) {
+        if (body.termsAccepted !== true) {
           await prisma.customerOtpAccessToken.deleteMany({ where: { id: pendingRequest.id } });
           await recordOtpActivity(phone, "failure", "unlinked_number");
-          return NextResponse.json({ code: "ACCOUNT_LINK_REQUIRED", error: "If you already have an account, sign in with email and verify your mobile in My Profile. New customers can register using mobile OTP." }, { status: 400 });
-        }
-        const email = input.data.email?.trim().toLowerCase() || null;
-        const emailOwner = email ? await prisma.customer.findUnique({ where: { email }, select: { id: true } }) : null;
-        if (emailOwner) {
-          await prisma.customerOtpAccessToken.deleteMany({ where: { id: pendingRequest.id } });
-          await recordOtpActivity(phone, "failure", "registration_conflict");
-          return NextResponse.json({ code: "ACCOUNT_LINK_REQUIRED", error: "Sign in with your registered email and password, then verify your mobile number in My Profile." }, { status: 400 });
+          return NextResponse.json({ error: "Accept the Terms of Service and Privacy Policy before creating an account." }, { status: 400 });
         }
         const randomPassword = randomBytes(48).toString("base64url");
         const hashedPassword = await hash(randomPassword, 12);
         customer = await prisma.$transaction(async tx => {
           await consumeAttempt(tx);
-          return tx.customer.create({ data: { name: input.data.name, email, phone: `+${phone}`, normalizedPhone: phone, mobileVerifiedAt: new Date(), lastLoginAt: new Date(), lastLoginMethod: "mobile_otp", passwordHash: hashedPassword } });
+          return tx.customer.create({ data: { name: MOBILE_CUSTOMER_NAME_PLACEHOLDER, phone: `+${phone}`, normalizedPhone: phone, mobileVerifiedAt: new Date(), lastLoginAt: new Date(), lastLoginMethod: "mobile_otp", passwordHash: hashedPassword } });
         });
       } else if (!customer.mobileVerifiedAt) {
         await prisma.customerOtpAccessToken.deleteMany({ where: { id: pendingRequest.id } });
@@ -107,7 +117,7 @@ export async function POST(request: NextRequest) {
         const customerId = customer.id;
         customer = await prisma.$transaction(async tx => {
           await consumeAttempt(tx);
-          return tx.customer.update({ where: { id: customerId }, data: { lastLoginAt: new Date(), lastLoginMethod: "mobile_otp", sessionVersion: { increment: 1 } } });
+          return tx.customer.update({ where: { id: customerId }, data: { phone: `+${phone}`, normalizedPhone: phone, lastLoginAt: new Date(), lastLoginMethod: "mobile_otp", sessionVersion: { increment: 1 } } });
         });
       }
     }

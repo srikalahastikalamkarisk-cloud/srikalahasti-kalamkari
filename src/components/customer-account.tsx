@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -9,10 +9,13 @@ import {
 } from "lucide-react";
 import "./customer-auth.css";
 import CustomerMobileLink from "@/components/customer-mobile-link";
+import { clearPurchasedItems } from "@/lib/shop-state";
 
 type Item = {
   id: string;
   productName: string;
+  productId?: string;
+  variantId?: string | null;
   productImage: string | null;
   quantity: number;
   totalPrice: string;
@@ -21,7 +24,8 @@ type Item = {
 type Data = {
   profile: {
     name: string;
-    email: string;
+    email: string | null;
+    emailVerifiedAt?: string | null;
     phone: string | null;
     normalizedPhone?: string | null;
     mobileVerifiedAt?: string | null;
@@ -39,6 +43,7 @@ type Data = {
   orders: {
     id: string;
     orderNumber: string;
+    checkoutKey: string | null;
     totalAmount: string;
     orderStatus: string;
     paymentStatus: string;
@@ -81,9 +86,14 @@ export default function AccountDashboard() {
   const [data, setData] = useState<Data | null>(null);
   const [tab, setTab] = useState<Tab>("orders");
   const [showAddress, setShowAddress] = useState(false);
+  const [credentialBusy, setCredentialBusy] = useState(false);
+  const [credentialError, setCredentialError] = useState("");
+  const [credentialMessage, setCredentialMessage] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [paymentRecovery, setPaymentRecovery] = useState<Record<string, { status: string; retryAllowed: boolean }>>({});
+  const checkedRecoveryOrders = useRef(new Set<string>());
 
   async function load() {
     const r = await fetch("/api/customer/account", {
@@ -118,6 +128,46 @@ export default function AccountDashboard() {
 
     return () => { alive = false; };
   }, [router]);
+
+  useEffect(() => {
+    if (!data) return;
+    let alive = true;
+    const pending = data.orders
+      .filter(order => order.orderStatus === "PENDING" && order.paymentStatus !== "PAID" && order.checkoutKey && !checkedRecoveryOrders.current.has(order.id))
+      .slice(0, 3);
+    if (!pending.length) return;
+    for (const order of pending) checkedRecoveryOrders.current.add(order.id);
+    void Promise.all(pending.map(async order => {
+      try {
+        const response = await fetch("/api/payments/status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({ checkoutKey: order.checkoutKey }),
+        });
+        const result = await response.json();
+        if (response.ok && result.success === true && typeof result.status === "string") {
+          return { orderId: order.id, status: result.status, retryAllowed: result.retryAllowed === true };
+        }
+      } catch { /* Payment state stays unresolved until another explicit check. */ }
+      return { orderId: order.id, status: "UNKNOWN", retryAllowed: false };
+    })).then(async results => {
+      if (!alive) return;
+      setPaymentRecovery(previous => ({ ...previous, ...Object.fromEntries(results.map(result => [result.orderId, { status: result.status, retryAllowed: result.retryAllowed }])) }));
+      if (results.some(result => result.status === "PAID")) {
+        for (const result of results) {
+          if (result.status !== "PAID") continue;
+          const order = data.orders.find(candidate => candidate.id === result.orderId);
+          if (order) clearPurchasedItems(order.items.flatMap(item => item.productId ? [{ productId: item.productId, variantId: item.variantId, quantity: item.quantity }] : []));
+        }
+        try {
+          const response = await fetch("/api/customer/account", { cache: "no-store" });
+          if (response.ok && alive) setData(await response.json());
+        } catch { /* The order will reconcile again the next time My Orders opens. */ }
+      }
+    });
+    return () => { alive = false; };
+  }, [data]);
 
   async function action(
     url: string,
@@ -163,6 +213,21 @@ export default function AccountDashboard() {
       Object.fromEntries(new FormData(e.currentTarget)),
       "Profile saved."
     );
+  }
+
+  async function saveCredentials(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setCredentialBusy(true); setCredentialError(""); setCredentialMessage("");
+    const form = e.currentTarget;
+    try {
+      const response = await fetch("/api/customer/account/credentials", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to save email and password.");
+      setCredentialMessage(result.message || "Account credentials saved.");
+      form.reset();
+      await load();
+    } catch (cause) { setCredentialError(cause instanceof Error ? cause.message : "Unable to save email and password."); }
+    finally { setCredentialBusy(false); }
   }
 
   async function addAddress(e: FormEvent<HTMLFormElement>) {
@@ -286,6 +351,9 @@ export default function AccountDashboard() {
                   <div className="skca-order-bottom">
                     <div>
                       <p>Payment: {order.paymentStatus}</p>
+                      {paymentRecovery[order.id]?.status === "PAID" && <p role="status">Payment confirmed. Refreshing order details…</p>}
+                      {paymentRecovery[order.id]?.status === "FAILED" && paymentRecovery[order.id]?.retryAllowed && <p role="status">Payment unsuccessful. Razorpay confirms the order is unpaid and retryable.</p>}
+                      {paymentRecovery[order.id]?.status === "PENDING" && <p role="status">Payment verification is still pending. Do not pay again yet.</p>}
                       <strong>Total: {money(order.totalAmount)}</strong>
                     </div>
                     <Link className="skca-order-link"
@@ -314,7 +382,7 @@ export default function AccountDashboard() {
                       required minLength={2} maxLength={120}/>
                   </label>
                   <label>Email address
-                    <input value={data.profile.email} readOnly/>
+                    <input value={data.profile.email || ""} readOnly/>
                   </label>
                   <label>Phone number
                     <input name="phone" type="tel"
@@ -393,6 +461,15 @@ export default function AccountDashboard() {
                 <ShieldCheck size={28}/>
                 <h3>Password</h3>
                 <p>Manage your account password.</p>
+                {!data.profile.emailVerifiedAt && <form className="skauth-form" onSubmit={saveCredentials}>
+                  <h3>{data.profile.email ? "Finish setting up email sign-in" : "Add email and password"}</h3>
+                  <p>We’ll email a verification link before email sign-in is enabled. Your mobile OTP sign-in remains available.</p>
+                  <label>Email address<input name="email" type="email" defaultValue={data.profile.email || ""} autoComplete="email" required maxLength={191} /></label>
+                  <label>Create password<input name="password" type="password" autoComplete="new-password" required minLength={6} maxLength={128} /></label>
+                  <label>Confirm password<input name="confirmPassword" type="password" autoComplete="new-password" required minLength={6} maxLength={128} /></label>
+                  {credentialError && <p role="alert">{credentialError}</p>}{credentialMessage && <p role="status">{credentialMessage}</p>}
+                  <button className="skauth-account-button" disabled={credentialBusy}>{credentialBusy ? "Saving…" : "Save and verify email"}</button>
+                </form>}
                 <Link className="skca-order-link"
                   href="/account/change-password">
                   Change password <ChevronRight size={16}/>

@@ -10,6 +10,6 @@ export const dynamic = "force-dynamic";
 export default async function AccountPage() {
   const customer = await getCurrentCustomer();
   if (!customer) redirect("/login?returnTo=%2Faccount");
-  if (!customer.emailVerifiedAt) return <><PremiumHeader/><main className="skauth-page"><section className="skauth-shell"><h1>Verify your email</h1><p>Please verify your email address to access your account.</p><Link href="/resend-verification">Resend verification email</Link></section></main><PremiumFooter/></>;
+  if (!customer.emailVerifiedAt && !customer.mobileVerifiedAt) return <><PremiumHeader/><main className="skauth-page"><section className="skauth-shell"><h1>Verify your email</h1><p>Please verify your email address to access your account.</p><Link href="/resend-verification">Resend verification email</Link></section></main><PremiumFooter/></>;
   return <><PremiumHeader/><AccountDashboard/><PremiumFooter/></>;
 }

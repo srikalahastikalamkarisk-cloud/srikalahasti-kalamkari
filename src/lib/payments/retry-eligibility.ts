@@ -4,9 +4,17 @@ export type ProviderOrderForRetry = {
   amount_paid?: unknown;
   currency?: unknown;
   status?: unknown;
+  attempts?: unknown;
 };
 
-export type ProviderPaymentForRetry = { status?: unknown };
+export type ProviderPaymentForRetry = {
+  id?: unknown;
+  order_id?: unknown;
+  amount?: unknown;
+  currency?: unknown;
+  status?: unknown;
+  captured?: unknown;
+};
 
 export function canRetryRazorpayOrder(input: {
   expectedOrderId: string;
@@ -24,6 +32,14 @@ export function canRetryRazorpayOrder(input: {
     (order.status !== "created" && order.status !== "attempted")
   ) return false;
 
+  if (!Number.isSafeInteger(order.attempts) || order.attempts !== payments.length || payments.length >= 100) return false;
   if (payments.length === 0) return order.status === "created";
-  return order.status === "attempted" && payments.every(payment => payment.status === "failed");
+  return order.status === "attempted" && payments.every(payment =>
+    typeof payment.id === "string" && /^pay_[A-Za-z0-9]+$/.test(payment.id) &&
+    payment.order_id === expectedOrderId &&
+    payment.amount === expectedAmountPaise &&
+    payment.currency === "INR" &&
+    payment.captured === false &&
+    payment.status === "failed"
+  );
 }

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { createCustomerToken, CUSTOMER_VERIFICATION_TTL_MS } from "@/lib/customer-auth-core";
 import { sendVerificationEmail } from "@/lib/customer-email";
 import { checkCustomerRateLimit } from "@/lib/customer-rate-limit";
+import { trustedClientIp } from "@/lib/customer-otp";
 export const runtime = "nodejs";
 const generic = (requestId: string) => NextResponse.json({ success: true, message: "If this account needs verification, a new link will be sent." }, { headers: { "Cache-Control": "no-store", "X-Request-Id": requestId } });
 export async function POST(request: NextRequest) {
@@ -12,9 +13,14 @@ export async function POST(request: NextRequest) {
   try {
     if (!isValidRequestOrigin(request)) return NextResponse.json({ error: "Invalid request.", requestId }, { status: 400, headers: { "X-Request-Id": requestId } });
     const body = await request.json(); const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-    const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim().slice(0, 128) || "unknown";
-    const limit = await checkCustomerRateLimit("verify", `${email}:${address}`, 5, 3600000);
-    if (!limit.allowed) return NextResponse.json({ error: `Please try again in about ${Math.ceil(limit.retryAfterSeconds / 60)} minute(s).`, requestId }, { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds), "X-Request-Id": requestId, "Cache-Control": "no-store" } });
+    const address = trustedClientIp(request);
+    const [emailLimit, ipLimit, aggregateLimit] = await Promise.all([
+      checkCustomerRateLimit("verify-email", email || "invalid", 5, 3600000),
+      address ? checkCustomerRateLimit("verify-ip", address, 30, 3600000) : Promise.resolve({ allowed: true, retryAfterSeconds: 0 }),
+      checkCustomerRateLimit("verify-aggregate", "all", 100, 3600000),
+    ]);
+    const retryAfterSeconds = Math.max(emailLimit.retryAfterSeconds, ipLimit.retryAfterSeconds, aggregateLimit.retryAfterSeconds);
+    if (!emailLimit.allowed || !ipLimit.allowed || !aggregateLimit.allowed) return NextResponse.json({ error: `Please try again in about ${Math.ceil(retryAfterSeconds / 60)} minute(s).`, requestId }, { status: 429, headers: { "Retry-After": String(retryAfterSeconds), "X-Request-Id": requestId, "Cache-Control": "no-store" } });
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return generic(requestId);
     const customer = await prisma.customer.findUnique({ where: { email }, select: { id: true, name: true, email: true, emailVerifiedAt: true } });
     if (!customer?.email || customer.emailVerifiedAt) return generic(requestId);

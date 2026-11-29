@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCustomerToken, hashCustomerToken, validCustomerToken, strongCustomerPassword, CUSTOMER_RESET_TTL_MS, CUSTOMER_VERIFICATION_TTL_MS } from "../src/lib/customer-auth-core";
+import { createCustomerToken, hashCustomerToken, validCustomerToken, strongCustomerPassword, CUSTOMER_RESET_TTL_MS, CUSTOMER_SESSION_TTL_SECONDS, CUSTOMER_VERIFICATION_TTL_MS } from "../src/lib/customer-auth-core";
 
 test("customer tokens are URL-safe, unique, and persisted as one-way hashes", () => {
   const first = createCustomerToken(); const second = createCustomerToken();
@@ -26,6 +26,7 @@ test("customer passwords allow 6 to 128 characters without mandatory character c
 });
 
 test("verification and reset tokens have finite expected lifetimes", () => {
+  assert.equal(CUSTOMER_SESSION_TTL_SECONDS, 24 * 60 * 60);
   assert.equal(CUSTOMER_VERIFICATION_TTL_MS, 24 * 60 * 60 * 1000);
   assert.equal(CUSTOMER_RESET_TTL_MS, 30 * 60 * 1000);
 });

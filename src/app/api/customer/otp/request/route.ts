@@ -26,13 +26,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "This verification attempt expired. Request a new code." }, { status: 401 });
   }
   const ip = trustedClientIp(request);
-  const [phoneAllowed, ipAllowed, dailyAllowed] = await Promise.all([
-    customerRateAllowed(`otp-${action}-phone`, phone, action === "resend" ? 2 : 3, 15 * 60_000),
-    ip ? customerRateAllowed(`otp-${action}-ip`, ip, action === "resend" ? 10 : 15, 15 * 60_000) : Promise.resolve(true),
-    customerRateAllowed("otp-global-daily", new Date().toISOString().slice(0, 10), Number(process.env.CUSTOMER_OTP_MAX_DAILY_SENDS || 100), 36 * 60 * 60_000),
-  ]);
+  const phoneAllowed = await customerRateAllowed(`otp-${action}-phone`, phone, action === "resend" ? 2 : 3, 15 * 60_000);
+  const ipAllowed = ip ? await customerRateAllowed(`otp-${action}-ip`, ip, action === "resend" ? 10 : 15, 15 * 60_000) : true;
+  if (!phoneAllowed || !ipAllowed) {
+    await recordOtpActivity(phone, "rate_limited", action);
+    return NextResponse.json({ error: "Too many requests. Please wait before trying again." }, { status: 429 });
+  }
   const cooldownAllowed = action === "resend" ? await customerRateCooldownAllowed("otp-resend-cooldown", phone, 60_000, 15 * 60_000) : true;
-  if (!phoneAllowed || !ipAllowed || !dailyAllowed || !cooldownAllowed) {
+  if (!cooldownAllowed) {
+    await recordOtpActivity(phone, "rate_limited", action);
+    return NextResponse.json({ error: "Too many requests. Please wait before trying again." }, { status: 429 });
+  }
+  const aggregateAllowed = await customerRateAllowed(`otp-${action}-aggregate`, "all", action === "resend" ? 20 : 30, 15 * 60_000);
+  if (!aggregateAllowed) {
+    await recordOtpActivity(phone, "rate_limited", action);
+    return NextResponse.json({ error: "Too many requests. Please wait before trying again." }, { status: 429 });
+  }
+  const dailyAllowed = await customerRateAllowed("otp-global-daily", new Date().toISOString().slice(0, 10), Number(process.env.CUSTOMER_OTP_MAX_DAILY_SENDS || 100), 36 * 60 * 60_000);
+  if (!dailyAllowed) {
     await recordOtpActivity(phone, "rate_limited", action);
     return NextResponse.json({ error: "Too many requests. Please wait before trying again." }, { status: 429 });
   }

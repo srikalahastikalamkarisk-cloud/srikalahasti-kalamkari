@@ -21,6 +21,7 @@ import {
 } from "@/lib/checkout/reserve-coupon";
 import { SHIPPING_AMOUNT_PAISE } from "@/lib/checkout/shipping-policy";
 import { getCurrentCustomer } from "@/lib/customer-auth";
+import { saveCheckoutCustomerDetails } from "@/lib/checkout/save-customer-details";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,9 +72,6 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    if (customer.emailVerifiedAt && parsed.data.customer.email.trim().toLowerCase() !== customer.email) return NextResponse.json({ error: "Checkout email must match your signed-in account." }, { status: 403 });
-    parsed.data.customer.name = customer.name;
-
     // Never trust an amount supplied by the browser.
     const verified = await verifyCheckoutProducts(parsed.data.items);
 
@@ -156,13 +154,14 @@ export async function POST(request: NextRequest) {
     } else {
       try {
         order = await prisma.$transaction(async tx => {
+          await saveCheckoutCustomerDetails(tx, customer.id, parsed.data.customer);
           await assertManagedMediaAvailable(tx, verified.items.map(item => item.productImage));
           return tx.order.create({
           data: {
             orderNumber: orderNumber(),
             checkoutKey: body.checkoutKey,
             customerName: parsed.data.customer.name,
-            customerEmail: parsed.data.customer.email,
+            customerEmail: parsed.data.customer.email.trim().toLowerCase(),
             customerId: customer.id,
             customerPhone: parsed.data.customer.phone,
             address: parsed.data.customer.address,

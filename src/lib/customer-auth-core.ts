@@ -2,7 +2,8 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 
 export const CUSTOMER_COOKIE = "sk_customer_session";
-export const CUSTOMER_SESSION_TTL_SECONDS = 60 * 60 * 24 * 14;
+export const CUSTOMER_SESSION_TTL_SECONDS = 60 * 60 * 24;
+export const MOBILE_CUSTOMER_NAME_PLACEHOLDER = "Mobile customer";
 export const CUSTOMER_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 export const CUSTOMER_RESET_TTL_MS = 30 * 60 * 1000;
 

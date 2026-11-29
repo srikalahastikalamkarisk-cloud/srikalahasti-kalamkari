@@ -271,7 +271,7 @@ export default async function CustomersPage({
             </form>
             <div className="skcustomers-table-wrap"><table className="skcustomers-table"><thead><tr><th>CUSTOMER</th><th>MOBILE</th><th>VERIFICATION</th><th>LOGIN METHOD</th><th>REGISTERED</th><th>LAST LOGIN</th><th>ORDERS</th></tr></thead><tbody>
               {registeredAccounts.map(account => <tr key={account.id}>
-                <td><strong>{account.name}</strong><small>{account.email}</small></td>
+                <td><strong>{account.name === "Mobile customer" ? "Name provided at checkout" : account.name}</strong><small>{account.email || "Mobile account"}</small></td>
                 <td>{account.phone || "—"}</td>
                 <td>{account.mobileVerifiedAt ? "Verified" : "Unverified"}</td>
                 <td>{account.lastLoginMethod === "mobile_otp" ? "Mobile OTP" : account.lastLoginMethod === "password" ? "Email and password" : "—"}</td>

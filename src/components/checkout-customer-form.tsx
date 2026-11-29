@@ -88,14 +88,18 @@ export default function CheckoutCustomerForm({
   const [confirmationPending, setConfirmationPending] = useState(false);
   const [checkingRecovery, setCheckingRecovery] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState("");
+  const [recoveryPollAttempt, setRecoveryPollAttempt] = useState(0);
+  const [retryReady, setRetryReady] = useState(false);
   const checkoutKeyRef = useRef("");
   const paymentLock = useRef(false);
   const reviewVersion = useRef(0);
   const legacyStorageKey = "sk-pending-live-checkout-v1";
   const [accountEmail, setAccountEmail] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const draftStorageKey = accountId ? `sk-checkout-draft-v1:${accountId}` : "";
   const checkoutIdentity = JSON.stringify({
     mode: buyNowOnly ? "buy-now" : "cart",
-    email: accountEmail.trim().toLowerCase(),
+    customer: accountId || "account",
     items: items.map(item => ({
       productId: String(item.productId),
       variantId: item.variantId || "",
@@ -117,7 +121,8 @@ export default function CheckoutCustomerForm({
     fetch("/api/customer/me", { cache: "no-store" }).then(async response => {
       const data = await response.json();
       if (response.ok && data.customer) {
-        setCustomer(current => ({ ...current, name: data.customer.name || "", email: data.customer.email || "", phone: data.customer.phone || "" }));
+        setAccountId(typeof data.customer.id === "string" ? data.customer.id : "");
+        setCustomer(current => ({ ...current, name: data.customer.name === "Mobile customer" ? "" : data.customer.name || "", email: data.customer.email || "", phone: data.customer.phone || "" }));
         setAccountEmail(data.customer.email || "");
         setAccountState(data.customer.mobileVerifiedAt || data.customer.emailVerifiedAt ? "verified" : "unverified");
       } else setAccountState("guest");
@@ -125,13 +130,38 @@ export default function CheckoutCustomerForm({
   }, []);
 
   useEffect(() => {
-    if (accountState !== "verified" || !accountEmail) return;
+    if (!accountId || !draftStorageKey) return;
+    try {
+      const raw = sessionStorage.getItem(draftStorageKey);
+      if (!raw) return;
+      const draft = JSON.parse(raw) as Partial<Customer>;
+      const fields: (keyof Customer)[] = ["name", "phone", "email", "address", "landmark", "city", "state", "pincode"];
+      if (!fields.every(field => typeof draft[field] === "string")) return;
+      setCustomer(current => ({ ...current, ...(draft as Customer) }));
+    } catch {
+      // An invalid local draft must not block checkout.
+    }
+  }, [accountId, draftStorageKey]);
+
+  useEffect(() => {
+    if (!accountId || !draftStorageKey || accountState !== "verified") return;
+    try {
+      sessionStorage.setItem(draftStorageKey, JSON.stringify(customer));
+    } catch {
+      // Payment recovery remains protected server-side if browser storage is full.
+    }
+  }, [accountId, accountState, customer, draftStorageKey]);
+
+  useEffect(() => {
+    if (accountState !== "verified") return;
 
     checkoutKeyRef.current = "";
     setPreview(null);
     setReviewedCartKey("");
     setPaidOrder("");
     setRecoveryMessage("");
+    setRetryReady(false);
+    setRecoveryPollAttempt(0);
     setRecoveryChecked(false);
 
     try {
@@ -144,7 +174,7 @@ export default function CheckoutCustomerForm({
     } catch {
       setConfirmationPending(true);
     }
-  }, [accountState, accountEmail, scopedStorageKey]);
+  }, [accountState, accountId, scopedStorageKey]);
 
 
 
@@ -344,10 +374,10 @@ export default function CheckoutCustomerForm({
       }
 
       if (result.status === "ORDER_NOT_FOUND") {
-        const sameAccount =
+        const sameAccount = stored.customerId === accountId || (
           typeof stored.email === "string" &&
-          stored.email.trim().toLowerCase() ===
-            accountEmail.trim().toLowerCase();
+          stored.email.trim().toLowerCase() === accountEmail.trim().toLowerCase()
+        );
 
         // Never discard an uncertain provider payment.
         // Only resume a scoped checkout that has no
@@ -456,7 +486,7 @@ export default function CheckoutCustomerForm({
             "sk-pending-live-checkout-v2:" +
             encodeURIComponent(JSON.stringify({
               mode,
-              email: accountEmail.trim().toLowerCase(),
+              customer: accountEmail.trim().toLowerCase() || "mobile-account",
               items: originalItems
             }))
           );
@@ -502,6 +532,7 @@ export default function CheckoutCustomerForm({
         }
 
         setPaidOrder(result.orderNumber);
+        try { if (draftStorageKey) sessionStorage.removeItem(draftStorageKey); } catch { /* keep confirmation independent of local cleanup */ }
         if (!legacyRecovery) {
           clearPurchasedItems(items, buyNowOnly);
         }
@@ -532,16 +563,44 @@ export default function CheckoutCustomerForm({
           );
           return;
         }
+        if (!Array.isArray(result.items) || normalizeRecoveryItems(result.items) !== normalizeRecoveryItems(items)) {
+          setRecoveryMessage("The saved order no longer matches this cart. Its payment remains protected; return to the original checkout to retry.");
+          return;
+        }
+        if (![result.subtotalPaise, result.shippingPaise, result.discountPaise, result.totalPaise].every(value => Number.isSafeInteger(value) && value >= 0) || result.totalPaise <= 0) {
+          setRecoveryMessage("The saved payment amount could not be verified. The order remains protected.");
+          return;
+        }
+        const recoveredCoupon = typeof result.couponCode === "string" ? result.couponCode : null;
+        setCouponCode(recoveredCoupon || "");
+        setPreview({
+          success: true,
+          subtotalPaise: result.subtotalPaise,
+          shippingPaise: result.shippingPaise,
+          discountPaise: result.discountPaise,
+          couponCode: recoveredCoupon,
+          totalPaise: result.totalPaise,
+          freeShipping: result.shippingPaise === 0,
+          paymentEnabled: true,
+          orderCreated: false,
+          message: "Recovered the verified unpaid order.",
+        });
+        setReviewedCartKey(cartKey);
         checkoutKeyRef.current = stored.checkoutKey;
+        setRetryReady(true);
         setConfirmationPending(false);
-        setRecoveryMessage("The existing Razorpay order is confirmed unpaid. Review your order and retry securely.");
+        setRecoveryMessage("Payment unsuccessful. Razorpay confirms no payment was captured. You can safely retry.");
       } else if (result.status === "FAILED") {
         setRecoveryMessage(
-          "The payment was not captured. No inventory was deducted. Contact support before retrying."
+          recoveryPollAttempt >= 4
+            ? "Razorpay still shows unresolved payment activity. Do not retry yet; use Check Payment Status again later."
+            : "A failure was reported, but Razorpay still shows unresolved payment activity. Do not retry yet; checking again shortly."
         );
       } else if (result.status === "PENDING") {
         setRecoveryMessage(
-          "Payment confirmation is still pending. Do not pay again."
+          recoveryPollAttempt >= 4
+            ? "Payment verification is still pending. Do not pay again yet; automatic checks are complete. Use Check Payment Status to check later."
+            : "Payment verification is still pending. Do not pay again yet; we will check again automatically."
         );
       } else {
         setRecoveryMessage(
@@ -550,7 +609,9 @@ export default function CheckoutCustomerForm({
       }
     } catch {
       setRecoveryMessage(
-        "We could not confirm your payment yet. Please check again shortly or contact support before retrying."
+        recoveryPollAttempt >= 4
+          ? "We could not confirm your payment yet. The checkout remains protected. Use Check Payment Status again later."
+          : "We could not confirm your payment yet. The checkout remains protected; we will check again shortly."
       );
     } finally {
       setCheckingRecovery(false);
@@ -563,12 +624,16 @@ export default function CheckoutCustomerForm({
       !recoveryChecked ||
       !confirmationPending ||
       paying ||
-      paidOrder
+      paidOrder ||
+      checkingRecovery
     ) return;
 
+    const pollDelays = [800, 1600, 3200, 6400, 12000] as const;
+    if (recoveryPollAttempt >= pollDelays.length) return;
     const timer = window.setTimeout(() => {
+      setRecoveryPollAttempt(attempt => attempt + 1);
       void checkPaymentRecovery();
-    }, 800);
+    }, pollDelays[recoveryPollAttempt]);
 
     return () => window.clearTimeout(timer);
   }, [
@@ -576,7 +641,9 @@ export default function CheckoutCustomerForm({
     recoveryChecked,
     confirmationPending,
     paying,
-    paidOrder
+    paidOrder,
+    checkingRecovery,
+    recoveryPollAttempt
   ]);
 
   async function paySecurely() {
@@ -585,7 +652,6 @@ export default function CheckoutCustomerForm({
       confirmationPending ||
       !recoveryChecked ||
       legacyRecovery ||
-      !accountEmail ||
       !verifiedPreview ||
       paidOrder
     ) return;
@@ -594,6 +660,8 @@ export default function CheckoutCustomerForm({
     let activeCheckoutKey = "";
     setPaying(true);
     setError("");
+    setRetryReady(false);
+    setRecoveryPollAttempt(0);
 
     try {
       if (!checkoutKeyRef.current) {
@@ -608,7 +676,10 @@ export default function CheckoutCustomerForm({
           pendingStorageKey,
           JSON.stringify({
             checkoutKey: checkoutKeyRef.current,
+            customerId: accountId,
             email: customer.email,
+            customer,
+            couponCode: verifiedPreview.couponCode,
             orderNumber: null,
           })
         );
@@ -657,7 +728,10 @@ export default function CheckoutCustomerForm({
           pendingStorageKey,
           JSON.stringify({
             checkoutKey: checkoutKeyRef.current,
+            customerId: accountId,
             email: customer.email,
+            customer,
+            couponCode: verifiedPreview.couponCode,
             orderNumber: result.orderNumber,
           })
         );
@@ -997,7 +1071,7 @@ export default function CheckoutCustomerForm({
           <label>
             Full Name *
             <input
-              required
+              required={!!accountEmail}
               minLength={2}
               autoComplete="name"
               value={customer.name}
@@ -1022,9 +1096,8 @@ export default function CheckoutCustomerForm({
           </label>
 
           <label className="skcheckout-wide">
-            Email Address *
+            Email Address (Optional)
             <input
-              required
               type="email"
               autoComplete="email"
               value={customer.email}
@@ -1227,15 +1300,13 @@ export default function CheckoutCustomerForm({
             onClick={paySecurely}
             disabled={paying || loading}
           >
-            {paying ? "Processing Payment..." : "Pay Securely"}
+            {paying ? "Processing Payment..." : retryReady ? "Retry Payment" : "Pay Securely"}
           </button>
         )}
 
         {confirmationPending && !paidOrder && (
           <div role="status" className="skcheckout-error">
-            <p>
-              We are confirming your previous payment. Please wait before retrying.
-            </p>
+            <p>Payment verification is pending. Do not start another payment until Razorpay confirms the previous attempt is unpaid.</p>
             <button
               type="button"
               onClick={checkPaymentRecovery}
@@ -1247,6 +1318,10 @@ export default function CheckoutCustomerForm({
             </button>
             {recoveryMessage && <p>{recoveryMessage}</p>}
           </div>
+        )}
+
+        {!confirmationPending && recoveryMessage && !paidOrder && (
+          <p role="status" className="skcheckout-success">{recoveryMessage}</p>
         )}
 
         {paidOrder && (

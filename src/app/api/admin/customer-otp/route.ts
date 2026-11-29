@@ -16,6 +16,7 @@ export async function GET() {
     prisma.storeSettings.findUnique({ where: { id: "primary" }, select: { customerOtpEnabled: true, customerEmailLoginEnabled: true } }),
     prisma.customerOtpActivity.findMany({ orderBy: { createdAt: "desc" }, take: 20, select: { maskedPhone: true, outcome: true, category: true, createdAt: true } }),
   ]);
+  const otpDependentCustomers = await prisma.customer.count({ where: { mobileVerifiedAt: { not: null }, emailVerifiedAt: null } });
   const since = new Date(Date.now() - 30 * 86400_000);
   const counts = await prisma.customerOtpActivity.groupBy({ by: ["outcome"], where: { createdAt: { gte: since } }, _count: { _all: true } });
   const count = (outcome: string) => counts.find(row => row.outcome === outcome)?._count._all ?? 0;
@@ -45,6 +46,7 @@ export async function GET() {
     emailEnabled: settings?.customerEmailLoginEnabled ?? true,
     effective: methods.mobileOtp,
     methods,
+    otpDependentCustomers,
     providerConfigured: Boolean(process.env.MSG91_AUTH_KEY?.trim()),
     widgetConfigured: Boolean(process.env.MSG91_WIDGET_ID?.trim()),
     channel: "SMS",

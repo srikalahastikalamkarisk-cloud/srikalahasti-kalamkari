@@ -16,6 +16,7 @@ export default function CustomerAuth({ mode }: { mode: Mode }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [mobileRegisteredConflict, setMobileRegisteredConflict] = useState(false);
   const [otpOpen, setOtpOpen] = useState(false);
   const [otpStage, setOtpStage] = useState<"phone" | "code">("phone");
   const [otpPhone, setOtpPhone] = useState("");
@@ -28,8 +29,6 @@ export default function CustomerAuth({ mode }: { mode: Mode }) {
   const [resendSeconds, setResendSeconds] = useState(0);
   const [otpEnabled, setOtpEnabled] = useState(false);
   const [emailLoginEnabled, setEmailLoginEnabled] = useState(true);
-  const [otpName, setOtpName] = useState("");
-  const [otpEmail, setOtpEmail] = useState("");
   const [otpTerms, setOtpTerms] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -61,7 +60,7 @@ export default function CustomerAuth({ mode }: { mode: Mode }) {
   useEffect(() => {
     if (mode !== "login" && mode !== "register") return;
     let active = true;
-    void fetch("/api/customer/otp/status", { cache: "no-store" }).then(response => response.json()).then(data => { if (active) { setOtpEnabled(data.mobileOtp === true); setEmailLoginEnabled(data.emailPassword !== false); } }).catch(() => { if (active) { setOtpEnabled(false); setEmailLoginEnabled(true); } });
+    void fetch("/api/customer/otp/status", { cache: "no-store" }).then(response => response.json()).then(data => { if (active) { const mobileOtp = data.mobileOtp === true; setOtpEnabled(mobileOtp); setEmailLoginEnabled(data.emailPassword !== false); if (mobileOtp) setOtpOpen(true); } }).catch(() => { if (active) { setOtpEnabled(false); setEmailLoginEnabled(true); } });
     return () => { active = false; };
   }, [mode]);
 
@@ -81,10 +80,10 @@ export default function CustomerAuth({ mode }: { mode: Mode }) {
 
   async function verifyOtp() {
     if (!/^\d{6}$/.test(otpCode)) { setOtpError("Enter the 6-digit code."); return; }
-    if (mode === "register" && (!otpTerms || otpName.trim().length < 2 || (otpEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(otpEmail.trim())))) { setOtpError("Enter your name, a valid optional email, and accept the Terms and Privacy Policy."); return; }
+    if (!otpTerms) { setOtpError("Please accept the Terms of Service and Privacy Policy to continue."); return; }
     setOtpBusy(true); setOtpError("");
     try {
-      const response = await fetch("/api/customer/otp/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: `+91${otpPhone}`, otp: otpCode, requestId: otpRequestId, ...(mode === "register" ? { flow: "register", name: otpName, email: otpEmail } : {}) }) });
+      const response = await fetch("/api/customer/otp/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: `+91${otpPhone}`, otp: otpCode, requestId: otpRequestId, termsAccepted: otpTerms }) });
       const payload = await response.json();
       if (!response.ok) {
         if (payload.code === "ACCOUNT_LINK_REQUIRED") {
@@ -104,14 +103,17 @@ export default function CustomerAuth({ mode }: { mode: Mode }) {
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (otpOpen) return;
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true); setError(""); setMessage(""); setMobileRegisteredConflict(false);
     const data = new FormData(e.currentTarget);
     const payload = Object.fromEntries(data.entries());
     try {
       const endpoint = isRegister ? "/api/customer/register" : isForgot ? "/api/customer/forgot-password" : "/api/customer/login";
       const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, termsAccepted: data.get("termsAccepted") === "on", returnTo: searchParams.get("returnTo") }) });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Unable to complete this request.");
+      if (!response.ok) {
+        if (result.code === "MOBILE_ALREADY_REGISTERED") setMobileRegisteredConflict(result.mobileOtpAvailable === true);
+        throw new Error(result.error || "Unable to complete this request.");
+      }
       if (isRegister) setMessage("Your account has been created. Check your inbox for a verification link. Verify your email before signing in and checking out.");
       else if (isForgot) setMessage(result.message);
           else if (result.verificationRequired) setMessage("Please verify your email first. You can request a new link below.");
@@ -158,7 +160,7 @@ export default function CustomerAuth({ mode }: { mode: Mode }) {
               ? "Forgot password?"
               : isRegister
               ? "Join our atelier."
-              : "Welcome back."}
+              : otpOpen ? "Welcome." : "Welcome back."}
           </h1>
 
           <p className="skauth-intro">
@@ -166,23 +168,23 @@ export default function CustomerAuth({ mode }: { mode: Mode }) {
                 ? "We’ll send a secure link if an account matches your email."
               : isRegister
               ? "Begin your journey with Srikalahasti Kalamkari."
-              : "Your favourite pieces and heritage discoveries, all in one place."}
+              : otpOpen ? "Sign in or create an account with your mobile number." : "Your favourite pieces and heritage discoveries, all in one place."}
           </p>
         </div>
 
         <form onSubmit={submit} className="skauth-form">
-          {(mode === "login" || mode === "register") && otpOpen ? <section className="skauth-otp" aria-label={mode === "register" ? "Create an account with mobile OTP" : "Mobile OTP sign in"}>
-            {mode === "register" && <><label>Full name<input value={otpName} onChange={event => setOtpName(event.target.value)} autoComplete="name" maxLength={120} /></label><label>Email address (optional)<input value={otpEmail} onChange={event => setOtpEmail(event.target.value)} type="email" autoComplete="email" maxLength={191} /></label><label className="skauth-consent skauth-otp-terms"><input type="checkbox" checked={otpTerms} onChange={event => setOtpTerms(event.target.checked)} /><span>I agree to the <Link href="/terms">Terms of Service</Link> and <Link href="/privacy-policy">Privacy Policy</Link>.</span></label></>}
+          {(mode === "login" || mode === "register") && otpOpen ? <section className="skauth-otp" aria-label="Mobile sign in or account creation">
+            <label className="skauth-consent skauth-otp-terms"><input type="checkbox" checked={otpTerms} onChange={event => setOtpTerms(event.target.checked)} /><span>I agree to the <Link href="/terms">Terms of Service</Link> and <Link href="/privacy-policy">Privacy Policy</Link>.</span></label>
             <label>Indian mobile number<div className="skauth-otp-phone"><span>+91</span><input value={otpPhone} onChange={event => setOtpPhone(event.target.value)} type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="Enter mobile number" disabled={otpStage === "code"} /></div></label>
             {otpStage === "code" && <label>6-digit verification code<input value={otpCode} onChange={event => setOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" /></label>}
             {otpMessage && !otpLinkRequired && <p role="status">{otpMessage}</p>}{otpError && <p role="alert">{otpError}</p>}
             {otpLinkRequired ? <div className="skauth-notice skauth-link-notice" role="alert">
-              <strong>Already have an account?</strong>
-              <span>If you registered using email, sign in with your email and password first. Open My Profile and verify your mobile number. Once linked, you can sign in using mobile OTP.</span>
+              <strong>Mobile number already linked</strong>
+              <span>Sign in to the existing account and verify this mobile number in My Profile. We cannot merge accounts automatically.</span>
               {emailLoginEnabled && <Link href={authHref("/login")} onClick={() => { setOtpOpen(false); setOtpLinkRequired(false); setOtpStage("phone"); setOtpError(""); }}>Sign in with Email</Link>}
               <Link href="/contact">Need help? Contact support</Link>
               <button type="button" onClick={() => { setOtpLinkRequired(false); setOtpStage("phone"); setOtpPhone(""); setOtpError(""); }}>Use another mobile number</button>
-            </div> : otpStage === "phone" ? <button type="button" disabled={otpBusy} onClick={sendOtp}>{otpBusy ? "Sending…" : "Send OTP"}</button> : <><button type="button" disabled={otpBusy} onClick={verifyOtp}>{otpBusy ? "Verifying…" : mode === "register" ? "Verify and create account" : "Verify and sign in"}</button><button type="button" disabled={otpBusy || resendSeconds > 0} onClick={async () => { setOtpBusy(true); setOtpError(""); try { const gate = await fetch("/api/customer/otp/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: `91${otpPhone}`, action: "resend", requestId: otpRequestId }) }); const payload = await gate.json(); if (!gate.ok) throw new Error(payload.error || "Unable to resend the code."); if (typeof payload.requestId === "string") setOtpRequestId(payload.requestId); setResendSeconds(60); } catch (cause) { setOtpError(cause instanceof Error ? cause.message : "Unable to resend the code. Please try again."); } finally { setOtpBusy(false); } }}>{resendSeconds ? `Resend in ${resendSeconds}s` : "Resend code"}</button><button type="button" disabled={otpBusy} onClick={() => { setOtpStage("phone"); setOtpCode(""); setOtpRequestId(""); setOtpError(""); }}>Change number</button></>}
+            </div> : otpStage === "phone" ? <button type="button" disabled={otpBusy} onClick={sendOtp}>{otpBusy ? "Sending…" : "Send OTP"}</button> : <><button type="button" disabled={otpBusy || !otpTerms} onClick={verifyOtp}>{otpBusy ? "Verifying…" : "Verify and continue"}</button><button type="button" disabled={otpBusy || resendSeconds > 0} onClick={async () => { setOtpBusy(true); setOtpError(""); try { const gate = await fetch("/api/customer/otp/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: `91${otpPhone}`, action: "resend", requestId: otpRequestId }) }); const payload = await gate.json(); if (!gate.ok) throw new Error(payload.error || "Unable to resend the code."); if (typeof payload.requestId === "string") setOtpRequestId(payload.requestId); setResendSeconds(60); } catch (cause) { setOtpError(cause instanceof Error ? cause.message : "Unable to resend the code. Please try again."); } finally { setOtpBusy(false); } }}>{resendSeconds ? `Resend in ${resendSeconds}s` : "Resend code"}</button><button type="button" disabled={otpBusy} onClick={() => { setOtpStage("phone"); setOtpCode(""); setOtpRequestId(""); setOtpError(""); }}>Change number</button></>}
           </section> : null}
           {(!otpOpen && (emailLoginEnabled || isForgot)) && <>
           {isRegister && (
@@ -290,7 +292,7 @@ export default function CustomerAuth({ mode }: { mode: Mode }) {
             <ArrowRight size={17} />
           </button>
 
-          {error && <div role="alert" className="skauth-notice"><strong>Unable to continue</strong><span>{error}</span></div>}
+          {error && <div role="alert" className="skauth-notice"><strong>Unable to continue</strong><span>{error} {mobileRegisteredConflict && <Link href={`${authHref("/login")}${checkoutReturn ? "&" : "?"}mobileOtp=1`}>Sign in with Mobile OTP</Link>}</span></div>}
           {message && (
             <div role="status" className="skauth-notice">
               <strong>{isRegister ? "Account created" : "Request received"}</strong>
@@ -303,7 +305,7 @@ export default function CustomerAuth({ mode }: { mode: Mode }) {
         {otpOpen && emailLoginEnabled && <button type="button" className="skauth-otp-toggle" onClick={() => { setOtpOpen(false); setOtpLinkRequired(false); setOtpError(""); setOtpMessage(""); setOtpStage("phone"); setOtpCode(""); setOtpRequestId(""); }}>Use email and password instead</button>}
         {(mode === "login" || mode === "register") && otpEnabled && !otpOpen && <button type="button" className="skauth-otp-toggle" onClick={() => { setOtpOpen(true); setOtpError(""); setOtpLinkRequired(false); }}> {mode === "register" ? "Create account with mobile OTP" : "Sign in with mobile OTP"}</button>}
 
-        <div className="skauth-switch">
+        <div className="skauth-switch" hidden={mode === "login" && otpOpen}>
           {isRegister ? (
             <>
               Already have an account?{" "}
@@ -314,7 +316,7 @@ export default function CustomerAuth({ mode }: { mode: Mode }) {
               Remembered your password?{" "}
               <Link href={authHref("/login")}>Back to sign in</Link>
             </>
-          ) : (
+          ) : mode === "login" && otpOpen ? null : (
             <>
               New to our atelier?{" "}
               <Link href={authHref("/register")}>Create an account</Link>

@@ -6,12 +6,13 @@ import { prisma } from "@/lib/prisma";
 import { ADMIN_COOKIE } from "@/lib/admin-auth";
 import { checkAdminPasswordResetLimit } from "@/lib/admin/password-reset-rate-limit";
 import { hashAdminResetToken, isAdminResetTokenFormatValid, isStrongAdminPassword } from "@/lib/admin/password-reset-core";
+import { trustedClientIp } from "@/lib/customer-otp";
 
 export const runtime = "nodejs";
 const bodySchema = z.object({ token: z.string().max(64), password: z.string().max(1024) });
 
 function clientAddress(request: NextRequest) {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim().slice(0, 128) || "unknown";
+  return trustedClientIp(request) || "unknown";
 }
 
 export async function POST(request: NextRequest) {

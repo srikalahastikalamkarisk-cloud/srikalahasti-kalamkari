@@ -5,7 +5,7 @@ export type RecoveryOrder = {
   paymentAttempts: Array<{ status: string }>;
 } | null;
 
-export function recoveryStatusFromOrder(order: RecoveryOrder, retryAllowed = false) {
+export function recoveryStatusFromOrder(order: RecoveryOrder, retryAllowed = false, interrupted = false) {
   if (!order) {
     return {
       success: true,
@@ -48,6 +48,15 @@ export function recoveryStatusFromOrder(order: RecoveryOrder, retryAllowed = fal
       success: true,
       status: "FAILED",
       retryAllowed,
+    };
+  }
+
+  if (order.paymentAttempts[0]?.status === "CREATED" && retryAllowed) {
+    return {
+      success: true,
+      status: interrupted ? "INTERRUPTED" : "FAILED",
+      retryAllowed: true,
+      ...(order.orderNumber ? { orderNumber: order.orderNumber } : {}),
     };
   }
 

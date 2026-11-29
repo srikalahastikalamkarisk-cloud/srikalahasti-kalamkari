@@ -4,6 +4,7 @@ import { isValidRequestOrigin } from "@/lib/request-origin";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentCustomer } from "@/lib/customer-auth";
+import { MOBILE_CUSTOMER_NAME_PLACEHOLDER } from "@/lib/customer-auth-core";
 export const runtime = "nodejs";
 const addressSchema = z.object({ name: z.string().trim().min(2).max(120), phone: z.string().trim().min(7).max(24), address: z.string().trim().min(5).max(1000), landmark: z.string().trim().max(191).optional().nullable(), city: z.string().trim().min(2).max(120), state: z.string().trim().min(2).max(120), pincode: z.string().trim().regex(/^\d{6}$/) });
 export async function GET() {
@@ -11,12 +12,13 @@ export async function GET() {
   const [profile, addresses, orders] = await Promise.all([
     prisma.customer.findUnique({ where: { id: customer.id }, select: { id: true, name: true, email: true, phone: true, normalizedPhone: true, mobileVerifiedAt: true, emailVerifiedAt: true, createdAt: true } }),
     prisma.customerAddress.findMany({ where: { customerId: customer.id }, orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }] }),
-    prisma.order.findMany({ where: { OR: [{ customerId: customer.id }, ...(customer.emailVerifiedAt && customer.email ? [{ customerEmail: customer.email, customerId: null }] : [])] }, orderBy: { createdAt: "desc" }, select: { id: true, orderNumber: true, totalAmount: true, orderStatus: true, paymentStatus: true, createdAt: true,
+    prisma.order.findMany({ where: { OR: [{ customerId: customer.id }, ...(customer.emailVerifiedAt && customer.email ? [{ customerEmail: customer.email, customerId: null }] : [])] }, orderBy: { createdAt: "desc" }, select: { id: true, orderNumber: true, checkoutKey: true, totalAmount: true, orderStatus: true, paymentStatus: true, createdAt: true,
           items: {
             select: {
               id: true,
               productName: true,
               productId: true,
+              variantId: true,
               productImage: true,
               quantity: true,
               totalPrice: true
@@ -32,7 +34,7 @@ export async function GET() {
     ...order,
     items: order.items.map(item => byId.get(item.id) ?? item),
   }));
-  return NextResponse.json({ profile, addresses, orders: enrichedOrders }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ profile: profile ? { ...profile, name: profile.name === MOBILE_CUSTOMER_NAME_PLACEHOLDER ? "" : profile.name } : null, addresses, orders: enrichedOrders }, { headers: { "Cache-Control": "no-store" } });
 }
 export async function PATCH(request: NextRequest) {
   if (!isValidRequestOrigin(request)) return NextResponse.json({ error: "Invalid request." }, { status: 400 });

@@ -5,6 +5,7 @@ import "./otp-management.css";
 
 type Snapshot = {
   enabled: boolean; emailEnabled: boolean; effective: boolean; providerConfigured: boolean; widgetConfigured: boolean; channel: string;
+  otpDependentCustomers: number;
   counts: { success: number; failure: number; rateLimited: number };
   activity: { maskedPhone: string | null; outcome: string; category: string | null; createdAt: string }[];
   providerUsage: { available: boolean; walletBalance: number | null; today: { sent: number | null; failed: number | null; charges: number | null } | null; month: { sent: number | null; failed: number | null; charges: number | null } | null };
@@ -32,6 +33,7 @@ export default function CustomerOtpSettings() {
   }, []);
   async function toggle(field: "enabled" | "emailEnabled") {
     if (!data) return;
+    if (field === "enabled" && data.enabled && data.otpDependentCustomers > 0 && !window.confirm(`Mobile OTP is the only verified sign-in method for ${data.otpDependentCustomers} customer account(s). Disabling it may prevent those customers from signing in. Continue?`)) return;
     setBusy(true); setError("");
     try {
       const response = await fetch("/api/admin/customer-otp", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [field]: !data[field] }) });
@@ -60,6 +62,7 @@ export default function CustomerOtpSettings() {
         <div><span>Channel</span><strong>{data.channel}</strong></div>
         <div><span>Last 30 days</span><strong>{data.counts.success} success · {data.counts.failure} failed · {data.counts.rateLimited} rate limited</strong></div>
       </div>
+      {data.enabled && data.otpDependentCustomers > 0 && <p role="status">{data.otpDependentCustomers} customer account(s) currently rely on mobile OTP because they do not have a verified email.</p>}
       <div className="sk-settings-actions">
         <button type="button" className="sk-settings-secondary" disabled={busy || (!data.emailEnabled && data.enabled)} onClick={() => void toggle("enabled")}>{busy ? "Saving…" : data.enabled ? "Disable mobile OTP" : "Enable mobile OTP"}</button>
         <button type="button" className="sk-settings-secondary" disabled={busy || (data.emailEnabled && !data.enabled)} onClick={() => void toggle("emailEnabled")}>{busy ? "Saving…" : data.emailEnabled ? "Disable email login" : "Enable email login"}</button>
