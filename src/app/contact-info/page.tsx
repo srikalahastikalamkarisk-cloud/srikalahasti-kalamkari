@@ -1,4 +1,96 @@
-import type {Metadata} from 'next';
-import PolicyShell from '@/components/policy-shell';
-export const metadata:Metadata={title:'Store & Contact Information | Srikalahasti Kalamkari',description:'Find Srikalahasti Kalamkari store and workshop locations, opening hours, phone numbers and email.',alternates:{canonical:'https://srikalahastikalamkari.in/contact-info'}};
-export default function Page(){return <PolicyShell eyebrow="Reach Us" title="Store & Contact Information"><h2>WhatsApp</h2><p><a href="https://wa.me/917288848881" target="_blank" rel="noopener noreferrer">Chat on WhatsApp: +91 72888 48881</a></p><h2>Srikalahasti Store & Workshop</h2><p># 17-68, Bharathi Nagar, Tirupati Main Road, Near Railway Station, Srikalahasti – 517640, Andhra Pradesh, India.</p><p><a href="tel:+917288848881">+91 72888 48881</a> · <a href="tel:+917288848882">+91 72888 48882</a> · <a href="tel:+917288848883">+91 72888 48883</a></p><p><a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query=17-68+Bharathi+Nagar+Srikalahasti+517640">View on Google Maps</a></p><h2>Tirupati Store</h2><p># 6-8-1126, NGOs Colony, Opp. Balaji Silk Emporium, Revenue Ward No. 6, Tirupati, Andhra Pradesh, India.</p><p><a href="tel:+917036481999">+91 70364 81999</a> · <a href="tel:+917036482999">+91 70364 82999</a> · <a href="tel:+917036483999">+91 70364 83999</a></p><p><a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query=6-8-1126+NGOs+Colony+Tirupati">View on Google Maps</a></p><h2>Opening hours</h2><p>Monday–Saturday: 10 AM–8 PM. Sunday: Closed.</p><h2>Email & Business Details</h2><p><a href="mailto:srikalahastikalamkari.sk@gmail.com">srikalahastikalamkari.sk@gmail.com</a></p><p>GSTIN: 37EVOPS6191D1ZX</p><h2>Social media</h2><p>Instagram: @srikalahasti_kalamkari_offical — confirm the exact profile URL before publishing a clickable link.</p></PolicyShell>}
+import type { Metadata } from "next";
+import PolicyShell from "@/components/policy-shell";
+import { getPublicStoreSettings } from "@/lib/public-store-settings";
+import { defaultContactConfiguration } from "@/lib/contact-configuration";
+import { footerData } from "@/data/footer-data";
+
+export const metadata: Metadata = {
+  title: "Store & Contact Information | Srikalahasti Kalamkari",
+  description: "Find our store locations, opening hours, phone numbers and email.",
+  alternates: {
+    canonical: "https://srikalahastikalamkari.in/contact-info"
+  }
+};
+
+export const dynamic = "force-dynamic";
+
+export default async function Page() {
+  const settings = await getPublicStoreSettings();
+  const configuration = settings?.contactConfiguration ??
+    defaultContactConfiguration(settings);
+
+  const email = settings?.contactEmail || footerData.email;
+  const phone = settings?.contactPhone || footerData.phone;
+  const whatsapp = settings?.whatsappNumber?.replace(/\D/g, "");
+  const whatsappUrl = whatsapp
+    ? `https://wa.me/${whatsapp}` : footerData.whatsapp;
+
+  const tel = (number: string) =>
+    `tel:${number.replace(/[^+\d]/g, "")}`;
+
+  return (
+    <PolicyShell eyebrow="Reach Us" title="Store & Contact Information">
+      <h2>WhatsApp</h2>
+      <p>
+        <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
+          Chat on WhatsApp
+        </a>
+      </p>
+
+      <h2>Contact Numbers</h2>
+      {[...new Set([phone, ...configuration.phones])].map(number => (
+        <p key={number}><a href={tel(number)}>{number}</a></p>
+      ))}
+
+      {configuration.stores.filter(store => store.visible).map(store => (
+        <section key={store.id}>
+          <h2>{store.name}</h2>
+          <p>{store.address}</p>
+
+          {[...new Set(store.phones)].map(number => (
+            <p key={number}><a href={tel(number)}>{number}</a></p>
+          ))}
+
+          {store.hours && <p>{store.hours}</p>}
+
+          {store.map && (
+            <p>
+              <a href={store.map} target="_blank" rel="noopener noreferrer">
+                View on Google Maps
+              </a>
+            </p>
+          )}
+        </section>
+      ))}
+
+      {configuration.hours && (
+        <>
+          <h2>Opening Hours</h2>
+          <p>{configuration.hours}</p>
+        </>
+      )}
+
+      <h2>Email & Business Details</h2>
+      <p><a href={`mailto:${email}`}>{email}</a></p>
+
+      {configuration.showGstin && configuration.gstin && (
+        <p>GSTIN: {configuration.gstin}</p>
+      )}
+
+      {configuration.showGi && configuration.gi && (
+        <p>GI Details: {configuration.gi}</p>
+      )}
+
+      <h2>Social Media</h2>
+      {configuration.socials.filter(social =>
+        social.visible && social.url
+      ).map(social => (
+        <p key={social.id}>
+          <a href={social.url} target="_blank" rel="noopener noreferrer">
+            {social.name}
+          </a>
+        </p>
+      ))}
+    </PolicyShell>
+  );
+}

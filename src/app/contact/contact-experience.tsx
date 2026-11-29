@@ -7,6 +7,7 @@ import {
   MessageCircle, Phone, Send, CheckCircle2
 } from "lucide-react";
 import type { PublicStoreSettings } from "@/lib/public-store-settings";
+import { defaultContactConfiguration } from "@/lib/contact-configuration";
 
 type Props = {
   settings: PublicStoreSettings | null;
@@ -48,31 +49,7 @@ const defaults = {
   email: "srikalahastikalamkari.sk@gmail.com",
   phone: "+91 72888 48881",
   whatsapp: "917288848881",
-  instagram: "https://www.instagram.com/srikalahasti_kalamkari_offical/",
 };
-
-const stores = [
-  {
-    name: "Srikalahasti",
-    type: "Store & Workshop",
-    address: "# 17-68, Bharathi Nagar, Tirupati Main Road, Near Railway Station, Srikalahasti-517640",
-    phones: [
-      "+91 72888 48881",
-      "+91 72888 48882",
-      "+91 72888 48883"
-    ],
-  },
-  {
-    name: "Tirupati",
-    type: "Store",
-    address: "# 6-8-1126, NGOs Colony, Opp: Balaji Silk Emporium, Revenue Ward No 6, Tirupati",
-    phones: [
-      "+91 70364 81999",
-      "+91 70364 82999",
-      "+91 70364 83999"
-    ],
-  },
-];
 
 const tel = (value: string) =>
   `tel:${value.replace(/[^+\\d]/g, "")}`;
@@ -87,9 +64,14 @@ export default function ContactExperience({ settings }: Props) {
   const phone = settings?.contactPhone || defaults.phone;
   const whatsapp = (settings?.whatsappNumber || defaults.whatsapp)
     .replace(/\\D/g, "");
-  const instagram = settings?.instagramUrl || defaults.instagram;
-  const youtube = settings?.youtubeUrl || "";
-  const address = settings?.address || stores[0].address;
+  const configuration =
+    settings?.contactConfiguration ??
+    defaultContactConfiguration(settings);
+
+  const stores = configuration.stores.filter(store => store.visible);
+  const socials = configuration.socials.filter(
+    social => social.visible && social.url
+  );
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -149,15 +131,13 @@ export default function ContactExperience({ settings }: Props) {
           </div>
 
           <div className="sk-final-store-grid">
-            {stores.map((store, index) => {
-              const storeAddress = index === 0 ? address : store.address;
-              const numbers = index === 0 && settings?.contactPhone
-                ? [phone, ...store.phones.filter(number => number !== phone)]
-                : store.phones;
+            {stores.map(store => {
+              const storeAddress = store.address;
+              const numbers = [...new Set(store.phones)];
 
               return (
-                <article className="sk-final-store-card" key={store.name}>
-                  <span className="sk-final-store-type">{store.type}</span>
+                <article className="sk-final-store-card" key={store.id}>
+                  <span className="sk-final-store-type">OUR LOCATION</span>
                   <h3>{store.name}</h3>
 
                   <div className="sk-final-address">
@@ -184,8 +164,16 @@ export default function ContactExperience({ settings }: Props) {
                     ))}
                   </div>
 
+                  {store.hours && (
+                    <div className="sk-final-hours"
+                      style={{ marginBottom: 16 }}>
+                      <Clock3 size={16}/>
+                      <span>{store.hours}</span>
+                    </div>
+                  )}
+
                   <a className="sk-final-directions"
-                    href={directions(storeAddress)}
+                    href={store.map || directions(storeAddress)}
                     target="_blank" rel="noopener noreferrer">
                     Get Directions <ArrowUpRight size={17}/>
                   </a>
@@ -194,12 +182,12 @@ export default function ContactExperience({ settings }: Props) {
             })}
           </div>
 
-          <div className="sk-final-hours">
-            <Clock3 size={18}/>
-            <span>Monday – Saturday: 10 AM – 8 PM</span>
-            <span className="sk-final-hours-divider">|</span>
-            <span>Sunday: Closed</span>
-          </div>
+          {configuration.hours && (
+            <div className="sk-final-hours">
+              <Clock3 size={18}/>
+              <span>{configuration.hours}</span>
+            </div>
+          )}
         </div>
       </section>
 
@@ -217,21 +205,30 @@ export default function ContactExperience({ settings }: Props) {
               <Mail size={19}/> {email}
             </a>
 
+            <div className="sk-final-numbers">
+              {[...new Set(configuration.phones)]
+                .filter(number => number !== phone)
+                .map(number => (
+                  <a key={number} href={tel(number)}>
+                    <Phone size={15}/> {number}
+                  </a>
+                ))}
+            </div>
+
             <div className="sk-final-social">
               <h3>Follow Our Journey</h3>
               <div className="sk-final-social-links">
-                {instagram && (
-                  <a href={instagram} target="_blank"
-                    rel="noopener noreferrer">
-                    <InstagramMark/> Instagram <ArrowUpRight size={15}/>
+                {socials.map(social => (
+                  <a key={social.id} href={social.url}
+                    target="_blank" rel="noopener noreferrer">
+                    {social.name.toLowerCase() === "instagram"
+                      ? <InstagramMark/>
+                      : social.name.toLowerCase() === "youtube"
+                        ? <YouTubeMark/>
+                        : <ArrowUpRight size={18}/>}
+                    {social.name} <ArrowUpRight size={15}/>
                   </a>
-                )}
-                {youtube && (
-                  <a href={youtube} target="_blank"
-                    rel="noopener noreferrer">
-                    <YouTubeMark/> YouTube <ArrowUpRight size={15}/>
-                  </a>
-                )}
+                ))}
               </div>
             </div>
           </div>

@@ -13,13 +13,6 @@ type Settings = {
   description: string;
   logoUrl: string;
   faviconUrl: string;
-  contactEmail: string;
-  contactPhone: string;
-  whatsappNumber: string;
-  address: string;
-  instagramUrl: string;
-  facebookUrl: string;
-  youtubeUrl: string;
   metaTitle: string;
   metaDescription: string;
 };
@@ -37,13 +30,6 @@ const defaults: Settings = {
   description: "",
   logoUrl: "",
   faviconUrl: "",
-  contactEmail: "",
-  contactPhone: "",
-  whatsappNumber: "",
-  address: "",
-  instagramUrl: "",
-  facebookUrl: "",
-  youtubeUrl: "",
   metaTitle: "",
   metaDescription: "",
 };
@@ -57,27 +43,6 @@ const sections: Section[] = [
       { key: "storeName", label: "Store name" },
       { key: "description", label: "Store description", type: "textarea" },
       { key: "logoUrl", label: "Logo URL", type: "url", hint: "Use an HTTPS image URL. Leave blank to keep the current logo." },
-    ],
-  },
-  {
-    id: "contact",
-    title: "Contact information",
-    description: "Public contact details shown to shoppers.",
-    fields: [
-      { key: "contactEmail", label: "Contact email", type: "email" },
-      { key: "contactPhone", label: "Phone number", type: "tel" },
-      { key: "whatsappNumber", label: "WhatsApp number", type: "tel", hint: "Include the country code; punctuation is ignored when building the link." },
-      { key: "address", label: "Business address", type: "textarea" },
-    ],
-  },
-  {
-    id: "social",
-    title: "Social media",
-    description: "Only HTTPS profile links are accepted.",
-    fields: [
-      { key: "instagramUrl", label: "Instagram", type: "url" },
-      { key: "facebookUrl", label: "Facebook", type: "url" },
-      { key: "youtubeUrl", label: "YouTube", type: "url" },
     ],
   },
   {
@@ -329,12 +294,29 @@ export default function StoreSettingsPage() {
         <div>
           <p className="sk-settings-eyebrow">ADMINISTRATION / STORE PROFILE</p>
           <h1>Store settings</h1>
-          <p>Manage the public identity, contact details and search defaults for your storefront.</p>
+          <p>Manage branding, website identity and search defaults for your storefront.</p>
         </div>
         {dirty && <span className="sk-settings-dirty" role="status">Unsaved changes</span>}
       </header>
 
       <WebsiteStatusControl />
+
+      <section className="sk-settings-card">
+        <div className="sk-settings-card-heading">
+          <div>
+            <h2>Contact &amp; Business Information</h2>
+            <p>
+              Manage phone numbers, WhatsApp, email, store locations,
+              social media, working hours and business registration
+              in Contact Management.
+            </p>
+          </div>
+        </div>
+        <Link className="sk-settings-secondary"
+          href="/admin/contact-management">
+          Open Contact Management
+        </Link>
+      </section>
 
       {loading ? (
         <div className="sk-settings-skeleton" role="status" aria-label="Loading store settings">

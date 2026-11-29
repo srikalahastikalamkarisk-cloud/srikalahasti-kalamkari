@@ -2,10 +2,15 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import {
+  resolveContactConfiguration,
+  type ContactConfiguration,
+} from "@/lib/contact-configuration";
 
 export const PUBLIC_STORE_SETTINGS_CACHE_TAG = "public-store-settings";
 
 export type PublicStoreSettings = {
+  contactConfiguration?: ContactConfiguration;
   themeId: string | null;
   storeName: string | null;
   description: string | null;
@@ -59,6 +64,7 @@ const loadPublicStoreSettings = unstable_cache(async (): Promise<PublicStoreSett
   const settings = await prisma.storeSettings.findUnique({
     where: { id: "primary" },
     select: {
+      contactConfiguration: true,
       themeId: true,
       storeName: true,
       description: true,
@@ -77,7 +83,27 @@ const loadPublicStoreSettings = unstable_cache(async (): Promise<PublicStoreSett
   });
   if (!settings) return null;
 
+  const configuration = resolveContactConfiguration(
+    settings.contactConfiguration,
+    settings
+  );
+
+  const visibleStores = configuration.stores.filter(
+    store => store.visible
+  );
+
+  const socialUrl = (name: string) =>
+    optionalHttpsUrl(
+      configuration.socials.find(
+        social =>
+          social.visible &&
+          social.url &&
+          social.name.trim().toLowerCase() === name
+      )?.url ?? null
+    );
+
   return {
+    contactConfiguration: configuration,
     themeId: optionalText(settings.themeId),
     storeName: optionalText(settings.storeName),
     description: optionalText(settings.description),
@@ -86,14 +112,14 @@ const loadPublicStoreSettings = unstable_cache(async (): Promise<PublicStoreSett
     contactEmail: optionalText(settings.contactEmail),
     contactPhone: optionalText(settings.contactPhone),
     whatsappNumber: optionalText(settings.whatsappNumber),
-    address: optionalText(settings.address),
-    instagramUrl: optionalHttpsUrl(settings.instagramUrl),
-    facebookUrl: optionalHttpsUrl(settings.facebookUrl),
-    youtubeUrl: optionalHttpsUrl(settings.youtubeUrl),
+    address: optionalText(visibleStores[0]?.address ?? null),
+    instagramUrl: socialUrl("instagram"),
+    facebookUrl: socialUrl("facebook"),
+    youtubeUrl: socialUrl("youtube"),
     metaTitle: optionalText(settings.metaTitle),
     metaDescription: optionalText(settings.metaDescription),
   };
-}, ["public-store-settings-v1"], {
+}, ["public-store-settings-v3"], {
   tags: [PUBLIC_STORE_SETTINGS_CACHE_TAG],
   revalidate: 60,
 });

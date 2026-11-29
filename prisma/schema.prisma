@@ -521,6 +521,7 @@ model StoreSettings {
   metaDescription   String?  @db.Text
   updatedAt         DateTime @updatedAt
   createdAt         DateTime @default(now())
+  contactConfiguration Json?
 }
 
 

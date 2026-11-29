@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { getPublicStoreSettings } from '@/lib/public-store-settings';
 import { prisma } from '@/lib/prisma';
+import { defaultContactConfiguration } from '@/lib/contact-configuration';
 import './premium-footer.css';
 
 function WhatsAppIcon() {
@@ -58,10 +59,15 @@ export default async function PremiumFooter() {
     ? `https://wa.me/${whatsappDigits}`
     : d.whatsapp;
   const customWhatsApp = `${whatsapp}${whatsapp.includes("?") ? "&" : "?"}text=${encodeURIComponent("Hello, I need help with a custom Srikalahasti Kalamkari design. Please share fabric, motif, price and timeline details.")}`;
-  const instagram = settings?.instagramUrl || d.instagram;
-  const facebook = settings?.facebookUrl || "";
-  const youtube = settings?.youtubeUrl || d.youtube;
-  const phoneHref = phone.replace(/[^\d+]/g, "");
+  const configuration =
+    settings?.contactConfiguration ??
+    defaultContactConfiguration(settings);
+
+  const stores = configuration.stores.filter(store => store.visible);
+  const socials = configuration.socials.filter(
+    social => social.visible && social.url
+  );
+  const phones = [...new Set([phone, ...configuration.phones])];
 
   return <footer className="skf" aria-label="Srikalahasti Kalamkari footer">
     <div className="skf-shell">
@@ -89,11 +95,49 @@ export default async function PremiumFooter() {
             <strong>{brand}</strong>
           </div>
           <p>{description}</p>
-          <div className="skf-details"><span><b>GI Registered:</b> {d.gi}</span><span><b>GSTIN:</b> {d.gstin}</span></div>
+          <div className="skf-details">
+            {configuration.showGi && configuration.gi && (
+              <span><b>GI Details:</b> {configuration.gi}</span>
+            )}
+            {configuration.showGstin && configuration.gstin && (
+              <span><b>GSTIN:</b> {configuration.gstin}</span>
+            )}
+          </div>
+
           <div className="skf-social" aria-label="Social media">
-            {instagram ? <a className="skf-instagram" href={instagram} target="_blank" rel="noopener noreferrer"><span className="skf-social-icon skf-ig-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" strokeWidth="2"/><circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="2"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor"/></svg></span>Instagram</a> : <span className="skf-social-unlinked"><span className="skf-social-icon skf-ig-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" strokeWidth="2"/><circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="2"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor"/></svg></span>Instagram</span>}
-            {facebook && <a className="skf-instagram" href={facebook} target="_blank" rel="noopener noreferrer">Facebook ↗</a>}
-            {youtube ? <a className="skf-youtube" href={youtube} target="_blank" rel="noopener noreferrer"><span className="skf-social-icon skf-yt-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4" fill="currentColor"/><path d="m10 9 6 3-6 3z" fill="#fff"/></svg></span>YouTube</a> : <span className="skf-social-unlinked"><span className="skf-social-icon skf-yt-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4" fill="currentColor"/><path d="m10 9 6 3-6 3z" fill="#fff"/></svg></span>YouTube</span>}
+            {socials.map(social => {
+              const platform = social.name.toLowerCase();
+              return (
+                <a key={social.id}
+                  className={platform === "youtube"
+                    ? "skf-youtube" : "skf-instagram"}
+                  href={social.url}
+                  target="_blank" rel="noopener noreferrer">
+                  {platform === "instagram" && (
+                    <span className="skf-social-icon skf-ig-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <rect x="3" y="3" width="18" height="18" rx="5"
+                          stroke="currentColor" strokeWidth="2"/>
+                        <circle cx="12" cy="12" r="4"
+                          stroke="currentColor" strokeWidth="2"/>
+                        <circle cx="17.5" cy="6.5" r="1.2" fill="currentColor"/>
+                      </svg>
+                    </span>
+                  )}
+                  {platform === "youtube" && (
+                    <span className="skf-social-icon skf-yt-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24">
+                        <rect x="2" y="5" width="20" height="14" rx="4"
+                          fill="currentColor"/>
+                        <path d="m10 9 6 3-6 3z" fill="#fff"/>
+                      </svg>
+                    </span>
+                  )}
+                  {social.name}
+                  {platform !== "instagram" && platform !== "youtube" && " ↗"}
+                </a>
+              );
+            })}
           </div>
         </section>
         <nav className="skf-links" aria-label="Collections"><h3>Collections</h3>{categories.map(category => (
@@ -107,15 +151,48 @@ export default async function PremiumFooter() {
 <Link href="/refund-policy">Refund & Cancellation Policy</Link>
 <Link href="/faq">FAQs</Link></nav>
         <section className="skf-contact"><h3>Get in touch</h3>
-          {phoneHref && <a href={`tel:${phoneHref}`}>{phone}</a>}
+          {phones.filter(Boolean).map(number => (
+            <a key={number}
+              href={`tel:${number.replace(/[^\d+]/g, "")}`}>
+              {number}
+            </a>
+          ))}
           {email && <a href={`mailto:${email}`} className="skf-email">{email}</a>}
           <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="skf-whatsapp"><WhatsAppIcon /> <span>Chat on WhatsApp</span></a>
-          {settings?.address ? (
-            <div className="skf-store-list"><div><strong>Business address</strong><p>{settings.address}</p></div></div>
-          ) : (
-            <div className="skf-store-list">{d.stores.map(store=><div key={store.name}><strong>{store.name}</strong><p>{store.address}</p><a href={store.map} target="_blank" rel="noopener noreferrer"><MapPinIcon /> <span>View map</span></a></div>)}</div>
+          <div className="skf-store-list">
+            {stores.map(store => (
+              <div key={store.id}>
+                <strong>{store.name}</strong>
+                <p>{store.address}</p>
+
+                <div className="skf-store-phones">
+                  {[...new Set(store.phones)].map((number, index) => (
+                    <span key={number} className="skf-store-phone">
+                      <a href={`tel:${number.replace(/[^\d+]/g, "")}`}>
+                        {number}
+                      </a>
+                      {index < new Set(store.phones).size - 1 && (
+                        <span className="skf-phone-comma">,</span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+
+                {store.hours && <p>{store.hours}</p>}
+
+                {store.map && (
+                  <a href={store.map} target="_blank"
+                    rel="noopener noreferrer">
+                    <MapPinIcon /> <span>View map</span>
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {configuration.hours && (
+            <span className="skf-hours">{configuration.hours}</span>
           )}
-          <span className="skf-hours">{d.hours}</span>
         </section>
       </div>
       <div className="skf-developer-credit">

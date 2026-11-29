@@ -1,0 +1,37 @@
+.skcm{max-width:1150px;margin:auto;padding:24px;color:#17243b}
+.skcm-heading{margin-bottom:26px}
+.skcm-heading small{font-size:11px;letter-spacing:2px;color:#92733b}
+.skcm-heading h1{font-size:30px;margin:10px 0}
+.skcm-heading p{color:#64748b}
+.skcm-fieldset{border:0;padding:0;margin:0;min-width:0}
+.skcm-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;margin-bottom:20px;box-shadow:0 4px 18px #17243b08}
+.skcm h2{font-size:19px;margin:0 0 18px}
+.skcm h3{font-size:17px;margin:0}
+.skcm h4{font-size:13px;margin:0}
+.skcm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.skcm label{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:600}
+.skcm input:not([type=checkbox]),.skcm textarea{width:100%;min-width:0;padding:12px;border:1px solid #d9e0e9;border-radius:9px;background:#fff;color:#17243b;font:inherit;box-sizing:border-box}
+.skcm input:focus,.skcm textarea:focus{outline:2px solid #b99b61;outline-offset:1px}
+.skcm-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.skcm-row h2{margin:0}
+.skcm button{padding:10px 16px;border:1px solid #dbe2ea;border-radius:9px;background:#f8fafc;color:#17243b;cursor:pointer;font-size:13px;white-space:nowrap}
+.skcm button:disabled{opacity:.5;cursor:not-allowed}
+.skcm-item{border:1px solid #e1e7ef;border-radius:12px;background:#fafbfd;padding:18px;margin-top:15px}
+.skcm-item .skcm-grid{margin-bottom:20px}
+.skcm .skcm-toggle{display:flex;flex-direction:row;align-items:center;gap:8px}
+.skcm .skcm-danger{color:#b42318;background:#fff5f5;border-color:#f2d4d4}
+.skcm-save{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;background:#fff;border:1px solid #e2e8f0;padding:18px;border-radius:12px}
+.skcm-save span{margin-right:auto;font-size:13px;color:#64748b}
+.skcm .skcm-primary{background:#17243b;color:#fff;border-color:#17243b}
+.skcm-error{color:#b42318;overflow-wrap:anywhere}
+.skcm-success{color:#167447}
+@media(max-width:700px){
+.skcm{padding:12px}
+.skcm-card{padding:16px}
+.skcm-grid{grid-template-columns:1fr}
+.skcm-heading h1{font-size:24px}
+.skcm-item{padding:12px}
+.skcm-row{flex-wrap:wrap}
+.skcm-row input:not([type=checkbox]){flex:1;min-width:120px}
+.skcm-save button{flex:1}
+}

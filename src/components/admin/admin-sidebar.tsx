@@ -47,6 +47,7 @@ const sections = [
     label: "ADMINISTRATION",
     items: [
       { name: "Store Settings", href: "/admin/settings", icon: Settings, ready: true },
+      { name: "Contact Management", href: "/admin/contact-management", icon: Settings, ready: true },
       { name: "OTP Management", href: "/admin/otp-management", icon: Smartphone, ready: true },
       { name: "Appearance & Themes", href: "/admin/appearance", icon: Palette, ready: true },
     ],

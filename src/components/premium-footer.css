@@ -307,3 +307,25 @@
     font-size: 12px;
   }
 }
+
+/* STEP 10B CONTACT SPACING */
+
+.skf .skf-store-phones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 7px;
+  row-gap: 6px;
+  margin: 8px 0;
+}
+
+.skf .skf-store-phone {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.skf .skf-phone-comma {
+  margin-left: 1px;
+  color: inherit;
+}

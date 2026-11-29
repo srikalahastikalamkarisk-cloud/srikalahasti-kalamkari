@@ -2061,3 +2061,29 @@
     transition: none;
   }
 }
+
+/* Product gallery thumbnail edge-to-edge coverage */
+
+.skpd .skpd-thumbnail,
+.skpd .skpd-thumbnail.is-active {
+  position: relative;
+  padding: 0 !important;
+  border-radius: 10px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.skpd .skpd-thumbnail img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none;
+  object-fit: cover !important;
+  object-position: center center;
+}
+
+.skpd .skpd-thumbnail.is-active {
+  border: 2px solid var(--skpd-gold);
+}

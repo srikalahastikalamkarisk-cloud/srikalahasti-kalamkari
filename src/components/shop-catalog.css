@@ -1818,3 +1818,33 @@ html[data-storefront-theme] .sk-store-theme
   display: none;
 }
 .skshop-pagination-page{display:flex;align-items:center;gap:5px}
+
+/* Product image radius and mobile alignment fix */
+
+.skshop .skshop-ref-card > .skshop-photo {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.skshop .skshop-ref-card .skshop-product-image-link {
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.skshop .skshop-ref-card .skshop-photo img {
+  object-position: center center;
+  border-radius: inherit;
+}
+
+@media (max-width: 750px) {
+  .skshop .skshop-results > .skshop-grid:not(.is-list)
+  > .skshop-ref-card > .skshop-photo {
+    width: calc(100% - 14px) !important;
+    max-width: calc(100% - 14px) !important;
+    min-width: 0 !important;
+    margin: 7px auto 0 !important;
+    aspect-ratio: 4 / 5 !important;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+}

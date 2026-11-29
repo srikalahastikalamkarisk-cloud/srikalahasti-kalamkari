@@ -40,13 +40,13 @@ const settingsSchema = z.object({
   contactEmail: z.union([
     z.literal(""),
     z.email().max(191),
-  ]).nullable(),
-  contactPhone: optionalText(30),
-  whatsappNumber: optionalText(30),
-  address: optionalText(2000),
-  instagramUrl: optionalUrl,
-  facebookUrl: optionalUrl,
-  youtubeUrl: optionalUrl,
+  ]).nullable().optional(),
+  contactPhone: optionalText(30).optional(),
+  whatsappNumber: optionalText(30).optional(),
+  address: optionalText(2000).optional(),
+  instagramUrl: optionalUrl.optional(),
+  facebookUrl: optionalUrl.optional(),
+  youtubeUrl: optionalUrl.optional(),
   metaTitle: optionalText(191),
   metaDescription: optionalText(500),
 }).strict();
@@ -170,7 +170,20 @@ export async function PUT(request: NextRequest) {
     const settings = await prisma.$transaction(async tx => {
       const old = await tx.storeSettings.findUnique({ where: { id: "primary" } });
       await assertManagedMediaAvailable(tx, [parsed.data.logoUrl, parsed.data.faviconUrl]);
-      const updated = await tx.storeSettings.upsert({ where: { id: "primary" }, create: { id: "primary", ...parsed.data }, update: parsed.data });
+      const brandingData = {
+        storeName: parsed.data.storeName,
+        description: parsed.data.description,
+        logoUrl: parsed.data.logoUrl,
+        faviconUrl: parsed.data.faviconUrl,
+        metaTitle: parsed.data.metaTitle,
+        metaDescription: parsed.data.metaDescription,
+      };
+
+      const updated = await tx.storeSettings.upsert({
+        where: { id: "primary" },
+        create: { id: "primary", ...brandingData },
+        update: brandingData,
+      });
       await queueReleasedMedia(tx, old, updated);
       return updated;
     });
