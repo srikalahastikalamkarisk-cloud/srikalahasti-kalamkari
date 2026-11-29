@@ -1108,3 +1108,115 @@ html[data-sk-splash="eligible"]::before {
 .sk-heritage-main-logo {
   opacity: 0 !important;
 }
+
+/* STEP 18C — MOBILE COMPOSITOR OPTIMIZATION */
+
+@media (max-width: 767px) {
+  #sk-independent-intro {
+    isolation: isolate;
+  }
+
+  #sk-independent-intro.is-ready {
+    will-change: opacity;
+  }
+
+  #sk-independent-intro.is-ready .sk-heritage-medallion {
+    will-change: transform, opacity;
+  }
+
+  #sk-independent-intro.is-ready .sk-heritage-main-logo {
+    will-change: transform, opacity;
+  }
+
+  #sk-independent-intro.is-ready .sk-heritage-signature {
+    will-change: transform, opacity;
+  }
+
+  #sk-independent-intro .sk-ring-outer,
+  #sk-independent-intro .sk-ring-inner,
+  #sk-independent-intro .sk-heritage-writing-pen,
+  #sk-independent-intro .sk-heritage-corner {
+    filter: none;
+  }
+}
+
+/* STEP 18F — SMOOTH MOBILE ANIMATION */
+
+@keyframes sk-mobile-logo-appear {
+  from {
+    opacity: 0;
+    transform: scale(.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 767px) {
+  #sk-independent-intro.is-ready
+  .sk-heritage-main-logo {
+    animation-name: sk-mobile-logo-appear;
+    filter: none;
+  }
+
+  #sk-independent-intro .sk-heritage-rings,
+  #sk-independent-intro .sk-ring-outer,
+  #sk-independent-intro .sk-ring-inner {
+    filter: none !important;
+  }
+
+  #sk-independent-intro.is-ready
+  .sk-heritage-writing-pen {
+    left: 0;
+    animation-name: sk-mobile-pen-motion;
+    will-change: transform, opacity;
+  }
+}
+
+@keyframes sk-mobile-pen-motion {
+  0% {
+    transform: translateX(0) rotate(-25deg);
+    opacity: 0;
+  }
+  5% { opacity: 1; }
+  90% { opacity: 1; }
+  100% {
+    transform: translateX(calc(91vw - 24px)) rotate(-25deg);
+    opacity: 0;
+  }
+}
+
+/* STEP 19A — DESKTOP PERFORMANCE */
+
+@media (min-width: 768px) {
+  #sk-independent-intro.is-ready {
+    will-change: opacity;
+  }
+
+  #sk-independent-intro.is-ready
+  .sk-heritage-medallion {
+    will-change: transform, opacity;
+  }
+
+  #sk-independent-intro.is-ready
+  .sk-heritage-main-logo {
+    animation-name: sk-mobile-logo-appear;
+    filter: drop-shadow(0 0 10px rgba(241,175,68,.22));
+    will-change: transform, opacity;
+  }
+
+  #sk-independent-intro.is-ready
+  .sk-heritage-signature {
+    will-change: transform, opacity;
+  }
+
+  #sk-independent-intro .sk-ring-outer,
+  #sk-independent-intro .sk-ring-inner {
+    filter: none;
+  }
+
+  #sk-independent-intro .sk-heritage-rings {
+    filter: drop-shadow(0 0 6px rgba(239,183,85,.22));
+  }
+}

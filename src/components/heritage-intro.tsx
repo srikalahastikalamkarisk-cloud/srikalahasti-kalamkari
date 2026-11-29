@@ -31,7 +31,7 @@ export default function HeritageIntro() {
             <div className="sk-heritage-logo-wrap">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img suppressHydrationWarning
-                data-src="/intro/heritage-logo.png"
+                data-src="/intro/heritage-logo-desktop.webp"
                 sizes="(max-width: 600px) 173px, 273px"
                 loading="eager"
                 fetchPriority="high"
@@ -135,7 +135,14 @@ export default function HeritageIntro() {
     finish("skipped");
   }, { once: true });
 
-  img.src = img.dataset.src;
+  img.src = window.matchMedia("(max-width: 767px)").matches
+    ? "/intro/heritage-logo-mobile.webp"
+    : img.dataset.src;
+
+  // Warm up image decoding before the animated reveal.
+  if (typeof img.decode === "function") {
+    img.decode().then(begin).catch(function () {});
+  }
 
   if (img.complete && img.naturalWidth) begin();
 
