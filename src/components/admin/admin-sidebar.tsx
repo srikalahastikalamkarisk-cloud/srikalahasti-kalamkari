@@ -8,7 +8,7 @@ import {
   ShoppingBag, Users, Images, Clapperboard,
   Star, TicketPercent, Settings, Palette, LogOut,
   PanelLeftClose, PanelLeftOpen, Menu, X,
-  ExternalLink, ShieldCheck, BookOpen, Plus, Smartphone
+  ExternalLink, ShieldCheck, BookOpen, Plus, Smartphone, ReceiptText
 } from "lucide-react";
 import "./admin-dashboard.css";
 
@@ -27,6 +27,7 @@ const sections = [
       { name: "Categories", href: "/admin/categories", icon: Layers3, ready: true },
       { name: "Inventory", href: "/admin/inventory", icon: Warehouse, ready: true },
       { name: "Orders", href: "/admin/orders", icon: ShoppingBag, ready: true },
+      { name: "Billing", href: "/admin/billing", icon: ReceiptText, ready: true },
       { name: "Customers", href: "/admin/customers", icon: Users, ready: true },
       { name: "Media Library", href: "/admin/media", icon: Images, ready: true },
     ],
@@ -39,6 +40,7 @@ const sections = [
       { name: "About Page Management", href: "/admin/about-page", icon: BookOpen, ready: true },
       { name: "Video Stories", href: "/admin/videos", icon: Clapperboard, ready: true },
       { name: "Customer Gallery", href: "/admin/gallery", icon: Images, ready: true },
+      { name: "Our Gallery", href: "/admin/our-gallery", icon: Images, ready: true },
       { name: "Reviews", href: "/admin/reviews", icon: Star, ready: true },
       { name: "Coupons", href: "/admin/coupons", icon: TicketPercent, ready: true },
     ],

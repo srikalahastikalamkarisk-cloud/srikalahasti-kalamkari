@@ -104,7 +104,7 @@ export default function ContactExperience({ settings }: Props) {
         <div className="sk-final-wrap sk-final-hero-inner">
           <div className="sk-final-hero-copy">
             <span className="sk-final-eyebrow">THE ART OF SRIKALAHASTI</span>
-            <h1>Let's Start a <em>Conversation.</em></h1>
+            <h1>Let&apos;s Start a <em>Conversation.</em></h1>
             <p>
               Every handcrafted creation begins with a connection.
               Reach out for orders, custom designs or store visits.

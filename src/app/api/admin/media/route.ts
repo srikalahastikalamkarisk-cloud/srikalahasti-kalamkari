@@ -1,5 +1,4 @@
 import { detectExtendedImage } from "@/lib/admin/extended-image-format";
-import { optimizeImage } from "@/lib/admin/image-optimizer";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash, randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
@@ -14,7 +13,7 @@ import { queueReleasedMedia } from "@/lib/admin/global-media-references";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const MAX_SIZE = 5 * 1024 * 1024;
+const MAX_SIZE = 20 * 1024 * 1024;
 
 function detect(bytes: Uint8Array) {
   if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return { ext: "jpg", mime: "image/jpeg" };
@@ -75,29 +74,16 @@ export async function POST(req: NextRequest) {
   const isFavicon = purpose === "favicon";
   const maxSize = isFavicon ? MAX_FAVICON_BYTES : MAX_SIZE;
   if (purpose !== null && purpose !== "favicon" && purpose !== "logo") return NextResponse.json({ error: "Invalid upload purpose" }, { status: 400 });
-  if (!(file instanceof File) || file.size < 1 || file.size > maxSize) return NextResponse.json({ error: isFavicon ? "Choose a favicon up to 1 MB" : "Choose an image up to 5 MB" }, { status: 400 });
-  let bytes: Uint8Array = new Uint8Array(await file.arrayBuffer());
+  if (!(file instanceof File) || file.size < 1 || file.size > maxSize) return NextResponse.json({ error: isFavicon ? "Choose a favicon up to 1 MB" : "Choose an image up to 20 MB" }, { status: 400 });
+  const bytes: Uint8Array = new Uint8Array(await file.arrayBuffer());
   const favicon = isFavicon ? inspectFaviconImage(bytes, file.type, file.name) : null;
-  let type = favicon ? { ext: favicon.extension, mime: favicon.mimeType } : isFavicon ? null : (detect(bytes) ?? detectExtendedImage(bytes));
+  const type = favicon ? { ext: favicon.extension, mime: favicon.mimeType } : isFavicon ? null : (detect(bytes) ?? detectExtendedImage(bytes));
   if (!type || (!isFavicon && file.type !== type.mime)) {
     return NextResponse.json({ error: isFavicon ? "Use a valid square PNG, JPG, WebP or ICO from 16 to 512 pixels" : "Only valid JPG, PNG, WebP, TIFF and AVIF images are accepted" }, { status: 400 });
   }
   const originalSize = bytes.byteLength;
 
-  if (!isFavicon) {
-    try {
-      const optimized = await optimizeImage(bytes, purpose === "logo" ? "logo" : "general");
-      bytes = optimized.bytes;
-      type = {
-        ext: optimized.extension,
-        mime: optimized.mime
-      };
-    } catch {
-      return NextResponse.json({
-        error: "Image optimization failed. Check image quality, format or retry shortly."
-      }, { status: 422 });
-    }
-  }
+
 
   const checksum = createHash("sha256").update(bytes).digest("hex");
   const duplicate = await prisma.mediaAsset.findUnique({ where: { checksum } });

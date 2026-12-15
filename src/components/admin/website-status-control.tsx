@@ -30,7 +30,40 @@ export default function WebsiteStatusControl() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+
+    async function initialLoad() {
+      try {
+        const response = await fetch("/api/admin/settings/website-status", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        const data = await response.json() as { maintenanceMode?: boolean; error?: string };
+
+        if (!response.ok || typeof data.maintenanceMode !== "boolean") {
+          throw new Error(data.error || "Unable to load website status.");
+        }
+
+        if (active) setMaintenanceMode(data.maintenanceMode);
+      } catch (error) {
+        if (!active) return;
+        setMaintenanceMode(null);
+        setFeedback({
+          type: "error",
+          text: error instanceof Error ? error.message : "Unable to load website status.",
+        });
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void initialLoad();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function changeStatus(next: boolean) {
     if (saving || maintenanceMode === null || next === maintenanceMode) return;

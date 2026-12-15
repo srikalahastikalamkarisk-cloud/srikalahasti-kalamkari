@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["192.168.0.101"],
   output: "standalone",
   experimental: {
-    proxyClientMaxBodySize: "64mb",
+    proxyClientMaxBodySize: "120mb",
   },
   outputFileTracingRoot: process.cwd(),
   outputFileTracingExcludes: {

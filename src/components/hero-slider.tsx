@@ -7,6 +7,18 @@ import type { HeroSlide as HeroSlideData } from "@/data/hero-slides";
 import { embedUrl, slideAdvanceDelay } from "@/lib/hero-media";
 import "./hero-slider.css";
 
+function subscribeToBrowserOrigin() {
+  return () => {};
+}
+
+function getBrowserOrigin() {
+  return window.location.origin;
+}
+
+function getServerOrigin() {
+  return "";
+}
+
 function useMobileLayout() {
   return useSyncExternalStore(
     callback => {
@@ -34,12 +46,14 @@ function useReducedMotion() {
 function HeroMedia({
   slide,
   active,
+  selected,
   muted,
   onEnded,
   onToggleMuted,
 }: {
   slide: HeroSlideData;
   active: boolean;
+  selected: boolean;
   muted: boolean;
   onEnded: () => void;
   onToggleMuted: () => void;
@@ -60,11 +74,11 @@ function HeroMedia({
     : slide.desktopSourceUrl || slide.mobileSourceUrl || slide.videoUrl || "";
   const isDirect = mediaType === "direct";
   const videoSource = mediaType === "video" ? uploadedVideo : isDirect ? externalSource : "";
-  const [browserOrigin, setBrowserOrigin] = useState("");
-
-  useEffect(() => {
-    setBrowserOrigin(window.location.origin);
-  }, []);
+  const browserOrigin = useSyncExternalStore(
+    subscribeToBrowserOrigin,
+    getBrowserOrigin,
+    getServerOrigin,
+  );
 
   const rawFrameSource = embedUrl(
     mediaType,
@@ -107,8 +121,8 @@ function HeroMedia({
 
   return (
     <div className="sk-cinematic-background">
-      {(slide.desktopImage || poster) && <div className="sk-cinematic-picture desktop-picture" style={{ backgroundImage: `url("${poster}")` }} />}
-      {(slide.mobileImage || mobilePoster) && <div className="sk-cinematic-picture mobile-picture" style={{ backgroundImage: `url("${mobilePoster}")` }} />}
+      {(!mobile || selected) && (slide.desktopImage || poster) && <div className="sk-cinematic-picture desktop-picture" style={{ backgroundImage: `url("${poster}")` }} />}
+      {(!mobile || selected) && (slide.mobileImage || mobilePoster) && <div className="sk-cinematic-picture mobile-picture" style={{ backgroundImage: `url("${mobilePoster}")` }} />}
 
       {videoSource && active && (
         <video
@@ -299,17 +313,21 @@ export default function HeroSlider({ slides: providedSlides }: { slides: HeroSli
           aria-hidden={index !== active}
           inert={index !== active}
         >
-          <HeroMedia key={`${slide.id}-${slide.mediaType}-${slide.desktopImage}-${slide.mobileImage}-${slide.desktopVideo}-${slide.mobileVideo}-${slide.desktopSourceUrl}-${slide.mobileSourceUrl}`} slide={slide} active={index === active && heroVisible} muted={muted} onEnded={onVideoEnded} onToggleMuted={() => setMutedPreference({ slideId: slide.id, muted: !muted })} />
+          <HeroMedia key={`${slide.id}-${slide.mediaType}-${slide.desktopImage}-${slide.mobileImage}-${slide.desktopVideo}-${slide.mobileVideo}-${slide.desktopSourceUrl}-${slide.mobileSourceUrl}`} slide={slide} selected={index === active} active={index === active && heroVisible} muted={muted} onEnded={onVideoEnded} onToggleMuted={() => setMutedPreference({ slideId: slide.id, muted: !muted })} />
           <div className="sk-cinematic-overlay" />
-          <div className="sk-cinematic-content">
-            {slide.eyebrow && <div className="sk-cinematic-eyebrow"><span className="sk-cinematic-rule" />{slide.eyebrow}</div>}
-            <h1 className="sk-cinematic-title">{slide.title}{slide.highlight && <span>{slide.highlight}</span>}</h1>
-            {slide.description && <p className="sk-cinematic-description">{slide.description}</p>}
-            <div className="sk-cinematic-buttons">
-              {slide.primaryLabel && slide.primaryHref && <Link href={slide.primaryHref} className="sk-cinematic-primary">{slide.primaryLabel}<ArrowRight size={17} /></Link>}
-              {slide.secondaryLabel && slide.secondaryHref && <Link href={slide.secondaryHref} className="sk-cinematic-secondary">{slide.secondaryLabel}</Link>}
+          {(slide.showText !== false || slide.showPrimaryButton !== false || slide.showSecondaryButton !== false) && (
+            <div className="sk-cinematic-content">
+              {slide.showText !== false && <>
+                {slide.eyebrow && <div className="sk-cinematic-eyebrow"><span className="sk-cinematic-rule" />{slide.eyebrow}</div>}
+                {(slide.title || slide.highlight) && <h1 className="sk-cinematic-title">{slide.title}{slide.highlight && <span>{slide.highlight}</span>}</h1>}
+                {slide.description && <p className="sk-cinematic-description">{slide.description}</p>}
+              </>}
+              <div className="sk-cinematic-buttons">
+                {slide.showPrimaryButton !== false && slide.primaryLabel && slide.primaryHref && <Link href={slide.primaryHref} className="sk-cinematic-primary">{slide.primaryLabel}<ArrowRight size={17} /></Link>}
+                {slide.showSecondaryButton !== false && slide.secondaryLabel && slide.secondaryHref && <Link href={slide.secondaryHref} className="sk-cinematic-secondary">{slide.secondaryLabel}</Link>}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       ))}
 

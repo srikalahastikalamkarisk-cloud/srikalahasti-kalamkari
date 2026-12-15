@@ -31,7 +31,7 @@ type HeaderCategory = {
 
 type HeaderProps = {
   categoriesFromDb?: HeaderCategory[];
-  storeSettings?: Pick<PublicStoreSettings, "storeName" | "logoUrl" | "whatsappNumber"> | null;
+  storeSettings?: Pick<PublicStoreSettings, "storeName" | "logoUrl" | "whatsappNumber" | "ourGalleryEnabled"> | null;
   isAuthenticated?: boolean;
 };
 
@@ -128,7 +128,7 @@ export default function PremiumHeader({
 
       <header className="sk-header">
         <div className="sk-header-main">
-          <Link href="/" className="sk-brand">
+          <Link href="/" prefetch={true} className="sk-brand">
             <span className="sk-brand-name" title={storeName}>
               {storeName === "Srikalahasti Kalamkari" ? <>Srikalahasti<span className="sk-brand-inline-kalamkari"> Kalamkari</span></> : storeName}
             </span>
@@ -148,7 +148,7 @@ export default function PremiumHeader({
             </form></div>
 
 
-          <Link href="/" className="sk-center-logo" aria-label="Srikalahasti Kalamkari home">
+          <Link href="/" prefetch={true} className="sk-center-logo" aria-label="Srikalahasti Kalamkari home">
             {storeSettings?.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={storeSettings.logoUrl} alt={`${storeName} logo`} width={94} height={94} />
@@ -222,7 +222,7 @@ export default function PremiumHeader({
         <nav className="sk-navigation" aria-label="Main navigation"
           onMouseLeave={() => setShopOpen(false)}
           onKeyDown={(event) => { if (event.key === "Escape") setShopOpen(false); }}>
-          <Link href="/" onMouseEnter={() => setShopOpen(false)}>Home</Link>
+          <Link href="/" prefetch={true} onMouseEnter={() => setShopOpen(false)}>Home</Link>
           <div className="sk-shop">
             <Link href="/shop" aria-expanded={shopOpen && activeNav === "shop"}
               aria-controls="sk-mega-menu" onMouseEnter={() => { setActiveNav("shop"); setShopOpen(true); }}
@@ -247,6 +247,7 @@ export default function PremiumHeader({
               {item.label} <ChevronDown size={12}/>
             </Link>
           ))}
+          {storeSettings?.ourGalleryEnabled && <Link href="/gallery" onMouseEnter={() => setShopOpen(false)}>Our Gallery</Link>}
           {otherLinks.map((item) => (
             <Link key={item.href} href={item.href} onMouseEnter={() => setShopOpen(false)}>{item.label}</Link>
           ))}
@@ -302,9 +303,10 @@ export default function PremiumHeader({
           <nav className="sk-mobile-nav" aria-label="Mobile navigation" onKeyDown={(event) => { if (event.key === "Escape") { setMobileOpen(false); setMobileShopOpen(false); setMobileCategory(null); } }}>
             <form className="sk-mobile-search" action="/shop" role="search"><input id="sk-mobile-search-input" type="search" name="q" aria-label="Search products" placeholder="Search Kalamkari..."/><button type="submit" aria-label="Search"><Search size={18}/></button></form>
             <Link href="/shop" onClick={() => setMobileOpen(false)}>Shop All Products</Link>
-            <Link href="/" onClick={() => setMobileOpen(false)}>Home</Link>
+            <Link href="/" prefetch={true} onClick={() => setMobileOpen(false)}>Home</Link>
             <button type="button" className="sk-mobile-shop-toggle" aria-expanded={mobileShopOpen} onClick={() => setMobileShopOpen(v=>!v)}>Shop Collections <ChevronDown size={16}/></button>
             {mobileShopOpen && <div className="sk-mobile-mega"><Link href="/shop" onClick={() => setMobileOpen(false)}>Shop All</Link>{dynamicMegaCategories.map((item,i)=><div key={item.slug}><div className="sk-mobile-category-row"><Link href={`/${item.slug}`} onClick={()=>setMobileOpen(false)}>{item.label}</Link><button type="button" aria-label={`Show ${item.label} subcategories`} onClick={()=>setMobileCategory(v=>v===i?null:i)} aria-expanded={mobileCategory===i}><ChevronDown size={15}/></button></div>{mobileCategory===i && <div className="sk-mobile-subs"><Link href={`/${item.slug}`} onClick={()=>setMobileOpen(false)}>View all {item.label}</Link>{item.subcategories.map(sub=><Link key={sub.slug} href={`/${item.slug}?subcategory=${encodeURIComponent(sub.slug)}`} onClick={()=>setMobileOpen(false)}>{sub.name}</Link>)}</div>}</div>)}</div>}
+            {storeSettings?.ourGalleryEnabled && <Link href="/gallery" onClick={() => setMobileOpen(false)}>Our Gallery</Link>}
             {otherLinks.map((item) => (
               <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)}>
                 {item.label}
@@ -316,7 +318,7 @@ export default function PremiumHeader({
       <nav className="sk-bottom-dock sk-luxury-dock"
         aria-label="Mobile quick navigation">
 
-        <Link href="/"
+        <Link href="/" prefetch={true}
           className={`sk-dock-link ${pathname === "/" && !mobileOpen ? "is-active" : ""}`}
           aria-current={pathname === "/" ? "page" : undefined}
           onClick={() => setMobileOpen(false)}>
@@ -336,20 +338,19 @@ export default function PremiumHeader({
           <span className="sk-dock-label">Shop</span>
         </Link>
 
-        <button type="button"
-          className={`sk-dock-link sk-dock-collections ${mobileOpen || categories.some(c => pathname === `/${c.slug}`) ? "is-active" : ""}`}
-          aria-expanded={mobileOpen && mobileShopOpen}
+        <Link href="/categories"
+          className={`sk-dock-link sk-dock-collections ${pathname === "/categories" || categories.some(c => pathname === `/${c.slug}`) ? "is-active" : ""}`}
+          aria-current={pathname === "/categories" ? "page" : undefined}
           onClick={() => {
-            const opening = !(mobileOpen && mobileShopOpen);
-            setMobileOpen(opening);
-            setMobileShopOpen(opening);
+            setMobileOpen(false);
+            setMobileShopOpen(false);
             setMobileCategory(null);
           }}>
           <span className="sk-dock-icon-wrap">
             <Grid2X2 size={25} strokeWidth={1.65}/>
           </span>
-          <span className="sk-dock-label">Collections</span>
-        </button>
+          <span className="sk-dock-label">Categories</span>
+        </Link>
 
         <Link href="/cart"
           className={`sk-dock-link ${pathname.startsWith("/cart") && !mobileOpen ? "is-active" : ""}`}

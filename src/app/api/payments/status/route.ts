@@ -7,7 +7,7 @@ import { paymentRequestGuard } from "@/lib/payments/request-guard";
 import { recoveryStatusFromOrder } from "@/lib/payments/recovery-status";
 import { checkPaymentRecoveryRateLimit } from "@/lib/payments/rate-limit";
 import { getCurrentCustomer } from "@/lib/customer-auth";
-import { getRazorpayClient } from "@/lib/payments/razorpay";
+import { getRazorpayClient, getRazorpayMode } from "@/lib/payments/razorpay";
 import { canRetryRazorpayOrder } from "@/lib/payments/retry-eligibility";
 import { matchRecoveryProviderOrder } from "@/lib/payments/match-recovery-order";
 
@@ -140,6 +140,7 @@ export async function POST(request: NextRequest) {
         const razorpay = getRazorpayClient();
         const providerOrders = await razorpay.orders.all({ receipt: order.orderNumber, count: 100, skip: 0 });
         const matchedOrder = matchRecoveryProviderOrder({
+          environment: getRazorpayMode() === "test" ? "TEST" : "LIVE",
           orders: providerOrders.items,
           receipt: order.orderNumber,
           internalOrderId: order.id,

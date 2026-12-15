@@ -960,8 +960,8 @@
 .sk-cinematic-slide.position-center .sk-cinematic-content { align-items:center; }
 .sk-cinematic-slide.position-right .sk-cinematic-content { align-items:flex-end; }
 .sk-cinematic-overlay {
-  background:linear-gradient(90deg,rgba(4,12,24,.72) 0%,rgba(5,14,29,.39) 43%,rgba(4,12,24,.06) 85%),
-    linear-gradient(0deg,rgba(5,10,22,.65) 0%,transparent 48%);
+  background:linear-gradient(90deg,rgba(4,12,24,.15) 0%,rgba(5,14,29,.08) 43%,rgba(4,12,24,0) 85%),
+    linear-gradient(0deg,rgba(5,10,22,.10) 0%,transparent 48%);
 }
 .sk-cinematic-eyebrow {
   display:inline-flex; align-items:center; gap:10px;

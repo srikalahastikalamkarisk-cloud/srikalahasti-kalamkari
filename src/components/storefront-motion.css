@@ -91,3 +91,5 @@
     animation: none !important;
   }
 }
+
+@media(max-width:767px){.sk-store-theme .sk-motion-reveal{animation:none!important;}}

@@ -13,7 +13,7 @@ import {
   verifyCheckoutProducts,
   CheckoutValidationError,
 } from "@/lib/checkout/verify-products";
-import { getRazorpayClient, getRazorpayPublicKey } from "@/lib/payments/razorpay";
+import { getRazorpayClient, getRazorpayPublicKey, getRazorpayMode } from "@/lib/payments/razorpay";
 import { canRetryRazorpayOrder } from "@/lib/payments/retry-eligibility";
 import {
   reserveCoupon,
@@ -369,6 +369,7 @@ export async function POST(request: NextRequest) {
           amount: existingAttempt.amountPaise,
           currency: "INR",
           keyId: getRazorpayPublicKey(),
+          environment: getRazorpayMode().toUpperCase(),
         },
         {
           status: 200,
@@ -388,7 +389,7 @@ export async function POST(request: NextRequest) {
         internalOrderId: order.id,
         orderNumber: order.orderNumber,
         checkoutKey: order.checkoutKey ?? "",
-        environment: "LIVE",
+        environment: getRazorpayMode().toUpperCase(),
       },
     });
 

@@ -1,0 +1,4 @@
+ALTER TABLE `HeroSlide`
+ADD COLUMN `showText` BOOLEAN NOT NULL DEFAULT true,
+ADD COLUMN `showPrimaryButton` BOOLEAN NOT NULL DEFAULT true,
+ADD COLUMN `showSecondaryButton` BOOLEAN NOT NULL DEFAULT true;

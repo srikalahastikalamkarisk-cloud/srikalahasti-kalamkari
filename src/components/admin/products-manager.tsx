@@ -159,6 +159,8 @@ export default function ProductsManager() {
   const [deleteError, setDeleteError] = useState("");
 
   // Restore the previous catalogue view for this browser tab.
+  // This intentionally hydrates React state from sessionStorage.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem(PRODUCTS_VIEW_KEY);
@@ -190,6 +192,7 @@ export default function ProductsManager() {
       setViewReady(true);
     }
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (!viewReady) return;

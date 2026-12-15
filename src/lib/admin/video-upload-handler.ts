@@ -11,7 +11,7 @@ import { VideoProcessingError, logVideoUploadFailure } from "@/lib/admin/video-p
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 
-const MAX_SIZE = 50 * 1024 * 1024;
+const MAX_SIZE = 100 * 1024 * 1024;
 const ACCEPTED_EXTENSIONS = new Set([".mp4"]);
 
 async function validateMp4(filePath: string, size: number) {
@@ -110,7 +110,7 @@ export async function handleAdminVideoUpload(req: NextRequest, endpoint: Endpoin
 
   const contentLength = Number(req.headers.get("content-length"));
   if (!Number.isFinite(contentLength) || contentLength < 1 || contentLength > MAX_SIZE + 1024 * 1024) {
-    return json({ error: "Video upload must be 50 MB or smaller" }, 413, requestId);
+    return json({ error: "Video upload must be 100 MB or smaller" }, 413, requestId);
   }
 
   let root: string;
@@ -124,8 +124,8 @@ export async function handleAdminVideoUpload(req: NextRequest, endpoint: Endpoin
   let releaseLock: (() => Promise<void>) | undefined;
   let temporary: string | undefined;
   try {
-    // Acquire before parsing multipart data. Proxy buffering is capped at 64 MB;
-    // this lock also prevents more than one 50 MB body from being processed at once.
+    // Acquire before parsing multipart data. Proxy buffering is capped at 120 MB;
+    // this lock also prevents more than one 100 MB body from being processed at once.
     releaseLock = await acquireVideoProcessingLock(root);
     if (req.signal.aborted) throw new VideoProcessingError("client_cancelled", "upload", "Client disconnected");
 
@@ -135,7 +135,7 @@ export async function handleAdminVideoUpload(req: NextRequest, endpoint: Endpoin
 
     const file = form.get("file");
     if (!(file instanceof File) || file.size < 1 || file.size > MAX_SIZE) {
-      throw new VideoProcessingError("invalid_input", "upload", "Upload is empty or exceeds 50 MB");
+      throw new VideoProcessingError("invalid_input", "upload", "Upload is empty or exceeds 100 MB");
     }
     inputBytes = file.size;
     const extension = path.extname(file.name).toLowerCase();

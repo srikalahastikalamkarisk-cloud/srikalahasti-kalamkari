@@ -62,6 +62,9 @@ export default function VideoStoriesManager() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [desktopVideosEnabled, setDesktopVideosEnabled] = useState(true);
+  const [mobileVideosEnabled, setMobileVideosEnabled] = useState(false);
+  const [homepageVideosSaving, setHomepageVideosSaving] = useState(false);
 
   const loadStories = useCallback(async () => {
     setLoading(true);
@@ -84,6 +87,50 @@ export default function VideoStoriesManager() {
   useEffect(() => {
     void Promise.resolve().then(loadStories);
   }, [loadStories]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/settings/video-stories", {
+      credentials: "same-origin",
+      cache: "no-store",
+    })
+      .then(async response => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Unable to load video setting");
+        if (active) {
+          setDesktopVideosEnabled(result.desktopEnabled !== false);
+          setMobileVideosEnabled(result.mobileEnabled === true);
+        }
+      })
+      .catch(err => {
+        if (active) setError(err instanceof Error ? err.message : "Unable to load video setting");
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function updateHomepageVideoSettings(desktopEnabled: boolean, mobileEnabled: boolean) {
+    if (homepageVideosSaving) return;
+    setHomepageVideosSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin/settings/video-stories", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ desktopEnabled, mobileEnabled }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to update video settings");
+      setDesktopVideosEnabled(result.desktopEnabled === true);
+      setMobileVideosEnabled(result.mobileEnabled === true);
+      setNotice("Device video settings saved. Uploaded videos and thumbnails are preserved.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update video settings");
+    } finally {
+      setHomepageVideosSaving(false);
+    }
+  }
 
   const [backfillRunning, setBackfillRunning] = useState(false);
 
@@ -189,8 +236,8 @@ export default function VideoStoriesManager() {
       return;
     }
 
-    if (file.size > 50 * 1024 * 1024) {
-      setError("Maximum video size is 50 MB.");
+    if (file.size > 100 * 1024 * 1024) {
+      setError("Maximum video size is 100 MB.");
       return;
     }
 
@@ -382,9 +429,29 @@ export default function VideoStoriesManager() {
           <h1>Video Stories</h1>
           <p>Manage the videos displayed in the homepage Stories in Motion section.</p>
         </div>
-        <a href="/#stories-in-motion" target="_blank" rel="noopener noreferrer">
-          View Storefront ↗
-        </a>
+        <div className="vsm-global-controls">
+          <button
+            type="button"
+            className={`vsm-global-toggle ${desktopVideosEnabled ? "is-on" : "is-off"}`}
+            onClick={() => void updateHomepageVideoSettings(!desktopVideosEnabled, mobileVideosEnabled)}
+            disabled={homepageVideosSaving}
+            aria-pressed={desktopVideosEnabled}
+          >
+            {homepageVideosSaving ? "Saving..." : `Desktop Videos: ${desktopVideosEnabled ? "ON" : "OFF"}`}
+          </button>
+          <button
+            type="button"
+            className={`vsm-global-toggle ${mobileVideosEnabled ? "is-on" : "is-off"}`}
+            onClick={() => void updateHomepageVideoSettings(desktopVideosEnabled, !mobileVideosEnabled)}
+            disabled={homepageVideosSaving}
+            aria-pressed={mobileVideosEnabled}
+          >
+            {homepageVideosSaving ? "Saving..." : `Mobile Videos: ${mobileVideosEnabled ? "ON" : "OFF"}`}
+          </button>
+          <a href="/#stories-in-motion" target="_blank" rel="noopener noreferrer">
+            View Storefront ↗
+          </a>
+        </div>
       </header>
 
       {error && <div className="vsm-message vsm-error" role="alert">{error}</div>}
@@ -467,7 +534,7 @@ export default function VideoStoriesManager() {
                   />
                 )}
 
-                <small id="vsm-video-upload-help">Upload a web-ready MP4 (H.264/AAC recommended). Maximum 50 MB. Compress before uploading. Replace by uploading another video. Remove only detaches the video from this form.</small>
+                <small id="vsm-video-upload-help">Upload a web-ready MP4 (H.264/AAC recommended). Maximum 100 MB. Compress before uploading. Replace by uploading another video. Remove only detaches the video from this form.</small>
               </div>
             )}
 

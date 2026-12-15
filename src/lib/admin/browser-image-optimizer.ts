@@ -17,8 +17,8 @@ const profiles = {
   general: { width: 2000, height: 2500 },
 } as const;
 
-const MAX_UPLOAD = 5 * 1024 * 1024;
-const MAX_BROWSER_INPUT = 100 * 1024 * 1024;
+const MAX_UPLOAD = 20 * 1024 * 1024;
+const MAX_BROWSER_INPUT = 20 * 1024 * 1024;
 
 let processing = false;
 
@@ -65,7 +65,7 @@ export async function prepareImageUpload(
 
   // Avoid unnecessary browser-side recompression.
   // The server optimizer handles these files.
-  if (!isBmp && file.size <= MAX_UPLOAD) {
+  if (!isBmp && file.size <= 1 * 1024 * 1024) {
     return file;
   }
 

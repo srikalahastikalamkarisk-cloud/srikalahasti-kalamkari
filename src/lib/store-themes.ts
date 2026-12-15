@@ -234,7 +234,7 @@ export const STORE_THEMES: StoreTheme[] = families.flatMap(family =>
         secondary: `linear-gradient(120deg, ${family.surface} 0%, ${family.soft} 58%, ${accent}33 100%)`,
         header: isOriginal ? `linear-gradient(112deg, ${solidNavy} 0%, ${solidNavy} 100%)` : `linear-gradient(112deg, ${family.dark} 0%, ${mid} 100%)`,
         navigation: isOriginal ? `linear-gradient(90deg, ${solidNavy} 0%, ${solidNavy} 100%)` : `linear-gradient(90deg, ${mid} 0%, ${family.dark} 100%)`,
-        heroOverlay: `linear-gradient(90deg, ${family.dark}f2 0%, ${family.dark}bf 42%, ${family.dark}25 100%)`,
+        heroOverlay: `linear-gradient(90deg, ${family.dark}26 0%, ${family.dark}14 42%, ${family.dark}00 100%)`,
         pageBackground: isOriginal ? `linear-gradient(180deg, #f8f3e9 0%, #f8f3e9 100%)` : `linear-gradient(180deg, ${family.canvas} 0%, ${family.surface} 52%, ${family.soft} 100%)`,
         sectionBackground: `linear-gradient(135deg, ${family.surface} 0%, ${family.canvas} 100%)`,
         alternateSection: `linear-gradient(135deg, ${family.canvas} 0%, ${family.soft} 100%)`,

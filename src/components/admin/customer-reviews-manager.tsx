@@ -50,8 +50,30 @@ export default function CustomerReviewsManager() {
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+
+    async function initialLoad() {
+      try {
+        const response = await fetch("/api/admin/customer-reviews");
+        if (!response.ok) throw new Error("Unable to load reviews.");
+
+        const data = await response.json();
+        if (!active) return;
+        setReviews(data.reviews ?? []);
+      } catch (error) {
+        if (!active) return;
+        setNotice(error instanceof Error ? error.message : "Load failed.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void initialLoad();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function reset() {
     setEditingId(null);

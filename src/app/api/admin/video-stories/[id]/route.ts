@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { HOMEPAGE_VIDEO_STORIES_CACHE_TAG } from "@/lib/video-stories";
+import { revalidateTag } from "next/cache";
+
 import { getCurrentAdmin } from "@/lib/admin-auth";
 import { validOrigin } from "@/lib/admin/origin";
 import { readBoundedBody } from "@/lib/payments/request-guard-stream";
@@ -119,6 +122,7 @@ export async function PATCH(req: NextRequest, context: Context) {
     });
     if (!story) return NextResponse.json({ error: "Story not found" }, { status: 404 });
 
+    revalidateTag(HOMEPAGE_VIDEO_STORIES_CACHE_TAG, { expire: 0 });
     return NextResponse.json({ success: true, story });
   } catch (error) {
     if (error instanceof Error && error.message === "STORY_SOURCE_REQUIRED") return NextResponse.json({ error: "A valid video source is required" }, { status: 400 });
@@ -154,6 +158,7 @@ export async function DELETE(req: NextRequest, context: Context) {
     });
     if (!deleted) return NextResponse.json({ error: "Story not found" }, { status: 404 });
 
+    revalidateTag(HOMEPAGE_VIDEO_STORIES_CACHE_TAG, { expire: 0 });
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json(

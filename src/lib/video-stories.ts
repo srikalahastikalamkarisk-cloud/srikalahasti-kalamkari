@@ -1,3 +1,5 @@
+import "server-only";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 
 export type HomepageVideoStory = {
@@ -12,7 +14,7 @@ export type HomepageVideoStory = {
   enabled: boolean;
 };
 
-export async function getHomepageVideoStories(): Promise<HomepageVideoStory[]> {
+async function loadHomepageVideoStories(): Promise<HomepageVideoStory[]> {
   const rows = await prisma.videoStory.findMany({
     where: { enabled: true },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -65,3 +67,12 @@ export async function getHomepageVideoStories(): Promise<HomepageVideoStory[]> {
     };
   });
 }
+
+
+export const HOMEPAGE_VIDEO_STORIES_CACHE_TAG = "homepage-video-stories";
+
+export const getHomepageVideoStories = unstable_cache(
+  loadHomepageVideoStories,
+  ["homepage-video-stories-v1"],
+  { tags: [HOMEPAGE_VIDEO_STORIES_CACHE_TAG], revalidate: 3600 }
+);

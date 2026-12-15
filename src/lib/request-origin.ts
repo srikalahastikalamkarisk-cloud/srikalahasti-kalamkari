@@ -32,7 +32,7 @@ export function isValidRequestOrigin(request: OriginRequest): boolean {
   if (configured !== undefined && configured !== "") {
     const expected = parseOrigin(configured);
     if (!expected) return false;
-    if (process.env.NODE_ENV === "production" && new URL(expected).protocol !== "https:") return false;
+    if (process.env.NODE_ENV === "production" && new URL(expected).protocol !== "https:" && !isLoopback(expected)) return false;
     return origin === expected;
   }
 

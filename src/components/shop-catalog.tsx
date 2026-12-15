@@ -235,7 +235,7 @@ export default function ShopCatalog({
                       src={child.image}
                       alt={child.name}
                       fill
-                      sizes="(max-width: 640px) 80vw, (max-width: 1024px) 40vw, 25vw"
+                      sizes="(max-width: 640px) 48vw, (max-width: 1024px) 40vw, 25vw"
                       unoptimized={/^https?:\/\//i.test(child.image)}
                       style={{ objectFit: "cover" }}
                       loading="lazy"
@@ -274,9 +274,9 @@ export default function ShopCatalog({
             <X size={16}/>
           </button>
         )}
-        </div><div className="skshop-toolbar-right"><span className="skshop-count" aria-live="polite">{loadingProducts ? "Updating collection…" : `${totalItems} pieces to explore`}</span><div className="skshop-view"><button type="button" aria-label="Grid view" aria-pressed={view==="grid"} className={view==="grid"?"active":""} onClick={()=>setView("grid")}><LayoutGrid size={17}/></button><button type="button" aria-label="List view" aria-pressed={view==="list"} className={view==="list"?"active":""} onClick={()=>setView("list")}><List size={17}/></button></div><select value={sort} onChange={e=>{setSort(e.target.value);setPage(1)}} aria-label="Sort products"><option value="featured">Featured first</option><option value="name">Name A–Z</option><option value="price-asc">Price: Low to high</option><option value="price-desc">Price: High to low</option></select><button ref={filterTriggerRef} aria-expanded={filtersOpen} aria-controls="shop-filters-drawer" className="skshop-mobile-filter" type="button" onClick={()=>setFiltersOpen(true)}><SlidersHorizontal size={16}/> Filters</button></div></div>
+        </div><div className="skshop-toolbar-right"><span className="skshop-count" aria-live="polite">{`${totalItems} pieces to explore`}</span><div className="skshop-view"><button type="button" aria-label="Grid view" aria-pressed={view==="grid"} className={view==="grid"?"active":""} onClick={()=>setView("grid")}><LayoutGrid size={17}/></button><button type="button" aria-label="List view" aria-pressed={view==="list"} className={view==="list"?"active":""} onClick={()=>setView("list")}><List size={17}/></button></div><select value={sort} onChange={e=>{setSort(e.target.value);setPage(1)}} aria-label="Sort products"><option value="featured">Featured first</option><option value="name">Name A–Z</option><option value="price-asc">Price: Low to high</option><option value="price-desc">Price: High to low</option></select><button ref={filterTriggerRef} aria-expanded={filtersOpen} aria-controls="shop-filters-drawer" className="skshop-mobile-filter" type="button" onClick={()=>setFiltersOpen(true)}><SlidersHorizontal size={16}/> Filters</button></div></div>
       {menu && subcategory && <div className="skshop-selected-collection"><Link href={`/${menu.slug}`} scroll={false}>← All {menu.label} collections</Link><h2>{subcategory}</h2></div>}
-      {totalItems > 0 ? <><div className={`skshop-grid ${view==="list"?"is-list":""}`}>{visible.map(p=><article className="skshop-product skshop-ref-card" key={p.id}>
+      {totalItems > 0 ? <><div className={`skshop-grid ${view==="list"?"is-list":""}`}>{visible.map((p, index)=><article className="skshop-product skshop-ref-card" key={p.id}>
   <div className="skshop-photo">
     <Link
       href={`/product/${p.id}`}
@@ -290,7 +290,8 @@ export default function ShopCatalog({
           fill
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
           style={{ objectFit: "cover" }}
-          loading="lazy"
+          loading={index < 2 ? "eager" : "lazy"}
+          fetchPriority={index === 0 ? "high" : "auto"}
           onError={()=>setFailedImages(current=>current.includes(p.id)?current:[...current,p.id])}
         />
       ) : (

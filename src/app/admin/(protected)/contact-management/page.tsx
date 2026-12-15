@@ -36,7 +36,33 @@ export default function ContactManagementPage() {
     }
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    let active = true;
+
+    async function initialLoad() {
+      setError("");
+      try {
+        const response = await fetch(
+          "/api/admin/contact-management",
+          { cache: "no-store" }
+        );
+        if (!response.ok) throw new Error("Unable to load contact settings.");
+        const data = await response.json() as Form;
+        if (!active) return;
+        setForm(data);
+        setSaved(JSON.stringify(data));
+      } catch (e) {
+        if (!active) return;
+        setError(e instanceof Error ? e.message : "Loading failed.");
+      }
+    }
+
+    void initialLoad();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!dirty) return;

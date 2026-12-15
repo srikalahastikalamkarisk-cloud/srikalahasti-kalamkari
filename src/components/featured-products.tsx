@@ -61,7 +61,7 @@ export default function FeaturedProducts({ products, whatsappNumber }: Props) {
                     className="skfp-product-link"
                     aria-label={`View ${product.name}`}
                   />
-                  {image ? <Image src={image} alt={product.name} fill sizes="(max-width: 640px) 80vw, (max-width: 1024px) 45vw, 25vw" loading="lazy" style={{ objectFit: "cover" }} /> : (
+                  {image ? <Image src={image} alt={product.name} fill sizes="(max-width: 640px) 48vw, (max-width: 1100px) 31vw, 16vw" loading="lazy" style={{ objectFit: "cover" }} /> : (
                     <div className="skfp-placeholder"><ImageIcon size={25} strokeWidth={1.2} /><span>SRIKALAHASTI</span><small>KALAMKARI</small></div>
                   )}
                   {discount !== null && discount > 0 && <span className="skfp-badge">{discount}% OFF</span>}

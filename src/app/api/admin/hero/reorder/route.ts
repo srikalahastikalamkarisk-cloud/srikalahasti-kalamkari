@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { HOMEPAGE_HERO_SLIDES_CACHE_TAG } from "@/lib/hero-slides";
+import { revalidateTag } from "next/cache";
+
 import { getCurrentAdmin } from "@/lib/admin-auth";
 import { validOrigin } from "@/lib/admin/origin";
 import { readBoundedBody } from "@/lib/payments/request-guard-stream";
@@ -104,6 +107,7 @@ export async function PATCH(req: NextRequest) {
       }
     });
 
+    revalidateTag(HOMEPAGE_HERO_SLIDES_CACHE_TAG, { expire: 0 });
     return NextResponse.json({
       success: true,
       order: ids,

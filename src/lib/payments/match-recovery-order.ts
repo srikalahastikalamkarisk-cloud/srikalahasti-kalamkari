@@ -12,6 +12,7 @@ export function matchRecoveryProviderOrder(input: {
   internalOrderId: string;
   checkoutKey: string;
   amountPaise: number;
+  environment: "TEST" | "LIVE";
 }): RecoverableProviderOrder | null {
   const matches = input.orders.filter(order => {
     if (!order.notes || typeof order.notes !== "object" || Array.isArray(order.notes)) return false;
@@ -22,7 +23,7 @@ export function matchRecoveryProviderOrder(input: {
       order.currency === "INR" &&
       notes.internalOrderId === input.internalOrderId &&
       notes.checkoutKey === input.checkoutKey &&
-      notes.environment === "LIVE";
+      notes.environment === input.environment;
   });
   return matches.length === 1 ? matches[0] : null;
 }

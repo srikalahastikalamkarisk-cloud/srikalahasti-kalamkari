@@ -75,7 +75,7 @@ export async function GET(req: NextRequest, context: Context) {
     const headers = {
       "Content-Type": mime,
       "Accept-Ranges": "bytes",
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": "public, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
     };
 

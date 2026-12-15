@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- This production entry point intentionally uses CommonJS. */
 "use strict";
 
 const fs = require("node:fs");
@@ -48,7 +49,7 @@ try {
   const stat = fs.statSync(resolvedMedia);
   if (!stat.isDirectory() || (stat.mode & 0o022) !== 0 || resolvedMedia === releaseRoot || resolvedMedia.startsWith(`${releaseRoot}${path.sep}`)) stop("MEDIA_STORAGE_DIR must be a private directory outside releases");
   fs.accessSync(resolvedMedia, fs.constants.W_OK);
-  for (const area of ["products", "categories", "hero-videos", "story-videos"]) {
+  for (const area of ["products", "categories", "hero-videos", "story-videos", "our-gallery-images", "our-gallery-videos"]) {
     const dir = path.join(resolvedMedia, area);
     const resolvedArea = fs.realpathSync(dir);
     const areaStat = fs.statSync(dir);
@@ -56,8 +57,10 @@ try {
     fs.accessSync(resolvedArea, fs.constants.W_OK);
   }
 } catch {
-  stop("MEDIA_STORAGE_DIR and all four media areas must exist and be writable by the app user");
+  stop("MEDIA_STORAGE_DIR and all six media areas must exist and be writable by the app user");
 }
+
+if (process.env.RAZORPAY_MODE === "test") stop("test payments are not allowed in production");
 
 if (process.env.RAZORPAY_MODE === "live") {
   if (process.env.RAZORPAY_LIVE_LAUNCH_APPROVED !== "YES") stop("live payments require a separate explicit launch authorization");

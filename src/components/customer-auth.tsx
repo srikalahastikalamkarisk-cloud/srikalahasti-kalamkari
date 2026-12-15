@@ -29,6 +29,7 @@ export default function CustomerAuth({ mode }: { mode: Mode }) {
   const [resendSeconds, setResendSeconds] = useState(0);
   const [otpEnabled, setOtpEnabled] = useState(false);
   const [emailLoginEnabled, setEmailLoginEnabled] = useState(true);
+  const [authConfigLoaded, setAuthConfigLoaded] = useState(mode !== "login" && mode !== "register");
   const [otpTerms, setOtpTerms] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -60,7 +61,7 @@ export default function CustomerAuth({ mode }: { mode: Mode }) {
   useEffect(() => {
     if (mode !== "login" && mode !== "register") return;
     let active = true;
-    void fetch("/api/customer/otp/status", { cache: "no-store" }).then(response => response.json()).then(data => { if (active) { const mobileOtp = data.mobileOtp === true; setOtpEnabled(mobileOtp); setEmailLoginEnabled(data.emailPassword !== false); if (mobileOtp) setOtpOpen(true); } }).catch(() => { if (active) { setOtpEnabled(false); setEmailLoginEnabled(true); } });
+    void fetch("/api/customer/otp/status", { cache: "no-store" }).then(response => response.json()).then(data => { if (active) { const mobileOtp = data.mobileOtp === true; setOtpEnabled(mobileOtp); setEmailLoginEnabled(data.emailPassword !== false); setOtpOpen(mobileOtp); setAuthConfigLoaded(true); } }).catch(() => { if (active) { setOtpEnabled(false); setEmailLoginEnabled(true); setOtpOpen(false); setAuthConfigLoaded(true); } });
     return () => { active = false; };
   }, [mode]);
 
@@ -127,7 +128,7 @@ export default function CustomerAuth({ mode }: { mode: Mode }) {
   }
 
   return (
-    <main className={`skauth-page ${mode === "login" ? "skauth-login-compact" : mode === "register" ? "skauth-register-compact" : ""}`} id="main-content">
+    <main className={`skauth-page ${mode === "login" ? "skauth-login-compact" : mode === "register" ? "skauth-register-compact" : ""} ${!authConfigLoaded ? "skauth-config-loading" : ""}`} id="main-content">
       <div className="skauth-shell">
 
         <div className="skauth-brand">
@@ -172,6 +173,7 @@ export default function CustomerAuth({ mode }: { mode: Mode }) {
           </p>
         </div>
 
+        {!authConfigLoaded && <p className="skauth-loading-message" role="status">Preparing secure sign-in…</p>}
         <form onSubmit={submit} className="skauth-form">
           {(mode === "login" || mode === "register") && otpOpen ? <section className="skauth-otp" aria-label="Mobile sign in or account creation">
             <label className="skauth-consent skauth-otp-terms"><input type="checkbox" checked={otpTerms} onChange={event => setOtpTerms(event.target.checked)} /><span>I agree to the <Link href="/terms">Terms of Service</Link> and <Link href="/privacy-policy">Privacy Policy</Link>.</span></label>

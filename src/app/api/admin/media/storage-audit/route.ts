@@ -30,12 +30,12 @@ export async function GET() {
     const files: Array<{ area: MediaStorageArea; key: string; bytes: number; checksum: string }> = [];
     const missing: string[] = [];
     for (const area of areas) {
-      const directory = path.join(root, area);
-      for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const directory = path.join(/*turbopackIgnore: true*/ root, area);
+      for (const entry of await readdir(/*turbopackIgnore: true*/ directory, { withFileTypes: true })) {
         if (!entry.isFile() || entry.isSymbolicLink()) continue;
         const key = entry.name;
         if (!/^[a-f0-9-]{36}\.(jpg|jpeg|png|webp|ico|mp4|webm)$/i.test(key)) continue;
-        const full = path.join(directory, key);
+        const full = path.join(/*turbopackIgnore: true*/ directory, key);
         const info = await lstat(full);
         if (!info.isFile() || info.isSymbolicLink()) continue;
         const digest = await checksumFile(full);

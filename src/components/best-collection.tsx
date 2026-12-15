@@ -42,6 +42,8 @@ export default function BestCollection({ variant = "best", products, whatsappNum
   const manualPauseUntil = useRef(0);
 
   useEffect(() => {
+    // Reduce continuous scroll work on mobile; native touch swipe remains enabled.
+    if (window.matchMedia("(max-width: 767px)").matches) return;
     if (isDiscover || catalog.length < 2) return;
 
     const track = trackRef.current;

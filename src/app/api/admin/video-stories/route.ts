@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { HOMEPAGE_VIDEO_STORIES_CACHE_TAG } from "@/lib/video-stories";
+import { revalidateTag } from "next/cache";
+
 import { getCurrentAdmin } from "@/lib/admin-auth";
 import { validOrigin } from "@/lib/admin/origin";
 import { readBoundedBody } from "@/lib/payments/request-guard-stream";
@@ -141,6 +144,7 @@ export async function POST(req: NextRequest) {
       return tx.videoStory.create({ data: { ...data, sortOrder: (last?.sortOrder ?? -1) + 1 } });
     });
 
+    revalidateTag(HOMEPAGE_VIDEO_STORIES_CACHE_TAG, { expire: 0 });
     return NextResponse.json(
       { success: true, story },
       { status: 201 }

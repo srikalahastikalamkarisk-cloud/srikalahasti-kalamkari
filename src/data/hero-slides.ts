@@ -12,6 +12,9 @@ export type HeroSlide = {
   posterImage?: string;
   desktopImage: string;
   mobileImage: string;
+  showText: boolean;
+  showPrimaryButton: boolean;
+  showSecondaryButton: boolean;
   eyebrow: string;
   title: string;
   highlight: string;

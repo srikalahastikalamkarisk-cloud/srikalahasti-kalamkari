@@ -439,9 +439,9 @@ export default function StoreSettingsPage() {
           <p>Manage mobile OTP, email login and SMS usage in OTP Management.</p>
         </div>
       </div>
-      <a className="sk-settings-secondary" href="/admin/otp-management">
+      <Link className="sk-settings-secondary" href="/admin/otp-management">
         Open OTP Management
-      </a>
+      </Link>
     </section>
 
             <section className="sk-settings-card" id="checkout-safety" aria-labelledby="checkout-safety-title">

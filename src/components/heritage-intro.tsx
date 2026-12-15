@@ -81,6 +81,7 @@ export default function HeritageIntro() {
 
   if (
     location.pathname !== "/" ||
+    window.matchMedia("(max-width: 767px)").matches ||
     seen ||
     window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
     !img

@@ -1,0 +1,91 @@
+.our-gallery-section {
+  padding: clamp(48px, 7vw, 100px) clamp(18px, 5vw, 72px);
+  background: var(--sk-theme-background, #faf8f3);
+}
+.our-gallery-heading {
+  text-align: center;
+  max-width: 720px;
+  margin: 0 auto 38px;
+}
+.our-gallery-heading span {
+  color: var(--sk-theme-accent, #98733f);
+  font-size: 11px;
+  letter-spacing: .2em;
+  font-weight: 700;
+}
+.our-gallery-heading h2 {
+  margin: 10px 0;
+  font-family: Georgia, serif;
+  font-size: clamp(32px, 4vw, 52px);
+  color: var(--sk-theme-text, #29251f);
+}
+.our-gallery-heading p {
+  color: var(--sk-theme-muted, #777);
+  line-height: 1.7;
+}
+.our-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  max-width: 1400px;
+  margin: auto;
+}
+.our-gallery-card {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--sk-theme-card, #fff);
+  border: 1px solid rgba(120, 100, 70, .16);
+  border-radius: 14px;
+}
+.our-gallery-media {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: #eee9df;
+}
+.our-gallery-media img,
+.our-gallery-media video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.our-gallery-media img {
+  transition: transform .5s ease;
+}
+.our-gallery-card:hover .our-gallery-media img {
+  transform: scale(1.035);
+}
+.our-gallery-category {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  padding: 7px 11px;
+  border-radius: 30px;
+  background: rgba(255,255,255,.9);
+  color: #51412e;
+  font-size: 11px;
+}
+.our-gallery-caption {
+  padding: 16px 18px 20px;
+}
+.our-gallery-caption h3 {
+  margin: 0 0 7px;
+  font-family: Georgia, serif;
+  font-size: 19px;
+  color: var(--sk-theme-text, #29251f);
+}
+.our-gallery-caption p {
+  margin: 0;
+  color: var(--sk-theme-muted, #777);
+  font-size: 13px;
+  line-height: 1.6;
+}
+@media (max-width: 800px) {
+  .our-gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+}
+@media (max-width: 480px) {
+  .our-gallery-grid { gap: 10px; }
+  .our-gallery-caption { padding: 12px; }
+  .our-gallery-caption h3 { font-size: 16px; }
+}

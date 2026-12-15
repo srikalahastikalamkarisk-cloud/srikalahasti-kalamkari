@@ -12,6 +12,10 @@ export const PUBLIC_STORE_SETTINGS_CACHE_TAG = "public-store-settings";
 export type PublicStoreSettings = {
   contactConfiguration?: ContactConfiguration;
   themeId: string | null;
+  ourGalleryEnabled: boolean;
+  videoStoriesEnabled: boolean;
+  desktopVideoStoriesEnabled: boolean;
+  mobileVideoStoriesEnabled: boolean;
   storeName: string | null;
   description: string | null;
   logoUrl: string | null;
@@ -66,6 +70,10 @@ const loadPublicStoreSettings = unstable_cache(async (): Promise<PublicStoreSett
     select: {
       contactConfiguration: true,
       themeId: true,
+      ourGalleryEnabled: true,
+      videoStoriesEnabled: true,
+      desktopVideoStoriesEnabled: true,
+      mobileVideoStoriesEnabled: true,
       storeName: true,
       description: true,
       logoUrl: true,
@@ -105,6 +113,10 @@ const loadPublicStoreSettings = unstable_cache(async (): Promise<PublicStoreSett
   return {
     contactConfiguration: configuration,
     themeId: optionalText(settings.themeId),
+    ourGalleryEnabled: settings.ourGalleryEnabled,
+    videoStoriesEnabled: settings.videoStoriesEnabled,
+    desktopVideoStoriesEnabled: settings.desktopVideoStoriesEnabled,
+    mobileVideoStoriesEnabled: settings.mobileVideoStoriesEnabled,
     storeName: optionalText(settings.storeName),
     description: optionalText(settings.description),
     logoUrl: optionalLogoUrl(settings.logoUrl),
@@ -119,7 +131,7 @@ const loadPublicStoreSettings = unstable_cache(async (): Promise<PublicStoreSett
     metaTitle: optionalText(settings.metaTitle),
     metaDescription: optionalText(settings.metaDescription),
   };
-}, ["public-store-settings-v3"], {
+}, ["public-store-settings-v5"], {
   tags: [PUBLIC_STORE_SETTINGS_CACHE_TAG],
   revalidate: 60,
 });

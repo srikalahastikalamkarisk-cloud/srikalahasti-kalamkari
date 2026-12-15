@@ -33,14 +33,20 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-  const [aboutKalamkari, products, heroSlides, videoStories, storeSettings, customerLove] = await Promise.all([
+  const [aboutKalamkari, products, heroSlides, storeSettings, customerLove] = await Promise.all([
     getHomepageAboutKalamkari(),
     getHomepageStorefrontProducts(),
     getHomepageHeroSlides(),
-    getHomepageVideoStories(),
     getPublicStoreSettings(),
     getHomepageCustomerLove(),
   ]);
+
+  const desktopVideosEnabled = storeSettings?.desktopVideoStoriesEnabled ?? true;
+  const mobileVideosEnabled = storeSettings?.mobileVideoStoriesEnabled ?? false;
+  const videoStories = desktopVideosEnabled || mobileVideosEnabled
+    ? await getHomepageVideoStories()
+    : [];
+
   const featuredProducts = products.filter(p => p.isFeatured).slice(0, 12);
   return (
     <>
@@ -54,7 +60,13 @@ export default async function Home() {
         <FeaturedProducts whatsappNumber={storeSettings?.whatsappNumber} products={featuredProducts} />
 
       <AboutKalamkari {...aboutKalamkari} />
-        <StoriesInMotion stories={videoStories} />
+        {videoStories.length > 0 && (
+          <StoriesInMotion
+            stories={videoStories}
+            desktopVideosEnabled={desktopVideosEnabled}
+            mobileVideosEnabled={mobileVideosEnabled}
+          />
+        )}
         <CustomerLove photos={customerLove.photos} reviews={customerLove.reviews} />
 
 

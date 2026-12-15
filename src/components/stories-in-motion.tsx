@@ -22,7 +22,15 @@ function instagramEmbed(url: string) {
   } catch { /* not a URL */ }
   return null;
 }
-export default function StoriesInMotion({ stories }: { stories: Story[] }) {
+export default function StoriesInMotion({
+  stories,
+  desktopVideosEnabled,
+  mobileVideosEnabled,
+}: {
+  stories: Story[];
+  desktopVideosEnabled: boolean;
+  mobileVideosEnabled: boolean;
+}) {
   const repeat = stories.length > 1 ? 3 : 1;
   const reelList = Array.from(
     { length: repeat },
@@ -55,7 +63,12 @@ export default function StoriesInMotion({ stories }: { stories: Story[] }) {
   const [videoRetries, setVideoRetries] = useState<Record<string, number>>({});
   const retriedStories = useRef(new Set<string>());
   const [motion, setMotion] = useState(true);
-  const [isMobile, setIsMobile] = useState(false);
+  // Start in mobile-safe mode until the browser reports its real viewport.
+  // This prevents video sources loading before the device setting is known.
+  const [isMobile, setIsMobile] = useState(true);
+  const deviceVideosEnabled = isMobile
+    ? mobileVideosEnabled
+    : desktopVideosEnabled;
 
   useEffect(() => {
     const query = window.matchMedia("(max-width: 767px)");
@@ -71,6 +84,53 @@ export default function StoriesInMotion({ stories }: { stories: Story[] }) {
     connection?.addEventListener("change", update);
     return () => connection?.removeEventListener("change", update);
   }, []);
+
+  // Preload unique story videos in small background batches.
+  useEffect(() => {
+    if (!nearViewport || limitedConnection || isMobile || !stories.length) return;
+
+    const controller = new AbortController();
+    const urls = [...new Set(stories
+      .map(story => isMobile && story.mobileMp4 ? story.mobileMp4 : story.mp4)
+      .filter(url => url && /^\//.test(url) && !url.startsWith("//"))
+    )];
+
+    let cancelled = false;
+    const preload = async () => {
+      let cursor = 0;
+      const worker = async () => {
+        while (!cancelled && cursor < urls.length) {
+          const url = urls[cursor++];
+          try {
+            const response = await fetch(url, {
+              cache: "force-cache",
+              signal: controller.signal,
+            });
+            if (!response.ok || !response.body) continue;
+            const reader = response.body.getReader();
+            try {
+              while (!cancelled) {
+                const { done } = await reader.read();
+                if (done) break;
+              }
+            } finally {
+              reader.releaseLock();
+            }
+          } catch {
+            if (controller.signal.aborted) return;
+          }
+        }
+      };
+      await Promise.all([worker(), worker()]);
+    };
+
+    void preload();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [nearViewport, limitedConnection, stories, isMobile]);
+
   const count = stories.length;
   const jumpTo = useCallback((index: number, smooth = true) => {
     const el = rail.current;
@@ -238,7 +298,7 @@ export default function StoriesInMotion({ stories }: { stories: Story[] }) {
     });
   }, [active, activeCopy, soundId, visible]);
 
-  if (!count) return null;
+  if (!count || !deviceVideosEnabled) return null;
   return (
     <section className="sim4-section" id="stories-in-motion" aria-label="Kalamkari video stories">
       <div className="sim4-heading"><span className="sim4-eyebrow">✦ THE SRIKALAHASTI EDIT ✦</span><h2>Stories in <em>Motion.</em></h2><p>Crafted by hand. Told in motion.</p></div>
@@ -274,10 +334,12 @@ export default function StoriesInMotion({ stories }: { stories: Story[] }) {
               ? story.mobileMp4
               : story.mp4;
             const shouldLoadVideo =
+              deviceVideosEnabled &&
               !failed[story.id] &&
               (
                 focused ||
                 (
+                  !isMobile &&
                   (nearViewport || visible) &&
                   nearby
                 )
@@ -336,7 +398,7 @@ export default function StoriesInMotion({ stories }: { stories: Story[] }) {
                       }
                     }}
                   />
-                ) : yt && focused && visible ? <iframe title={story.title} src={`https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${yt}&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`} allow="autoplay; encrypted-media; picture-in-picture" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" /> : ig && focused && visible ? <iframe title={story.title} src={ig} loading="lazy" allow="encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" /> : <div className="sim4-cover" style={story.poster ? { backgroundImage: `url(${story.poster})` } : undefined}><span className="sim4-flower">✦</span><span>THE ART OF<br/>KALAMKARI</span></div>}
+                ) : deviceVideosEnabled && yt && focused && visible ? <iframe title={story.title} src={`https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${yt}&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`} allow="autoplay; encrypted-media; picture-in-picture" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" /> : deviceVideosEnabled && ig && focused && visible ? <iframe title={story.title} src={ig} loading="lazy" allow="encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" /> : <div className="sim4-cover" style={story.poster ? { backgroundImage: `url(${story.poster})` } : undefined}><span className="sim4-flower">✦</span><span>THE ART OF<br/>KALAMKARI</span></div>}
 
                 {yt && !source && focused && visible && (
                   <button

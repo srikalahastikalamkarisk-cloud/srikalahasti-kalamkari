@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { clearPurchasedItems } from "@/lib/shop-state";
 
 type Customer = {
@@ -116,32 +117,37 @@ export default function CheckoutCustomerForm({
     ? legacyStorageKey
     : scopedStorageKey;
   const [recoveryChecked, setRecoveryChecked] = useState(false);
+  const [reviewedCartKey, setReviewedCartKey] = useState("");
 
   useEffect(() => {
     fetch("/api/customer/me", { cache: "no-store" }).then(async response => {
       const data = await response.json();
       if (response.ok && data.customer) {
-        setAccountId(typeof data.customer.id === "string" ? data.customer.id : "");
+        const customerId = typeof data.customer.id === "string" ? data.customer.id : "";
+        setAccountId(customerId);
         setCustomer(current => ({ ...current, name: data.customer.name === "Mobile customer" ? "" : data.customer.name || "", email: data.customer.email || "", phone: data.customer.phone || "" }));
         setAccountEmail(data.customer.email || "");
+
+        // Restore this account's saved checkout draft after its identity is confirmed.
+        if (customerId) {
+          try {
+            const rawDraft = sessionStorage.getItem(`sk-checkout-draft-v1:${customerId}`);
+            if (rawDraft) {
+              const draft = JSON.parse(rawDraft) as Partial<Customer>;
+              const fields: (keyof Customer)[] = ["name", "phone", "email", "address", "landmark", "city", "state", "pincode"];
+              if (fields.every(field => typeof draft[field] === "string")) {
+                setCustomer(current => ({ ...current, ...(draft as Customer) }));
+              }
+            }
+          } catch {
+            // An invalid local draft must not block checkout.
+          }
+        }
+
         setAccountState(data.customer.mobileVerifiedAt || data.customer.emailVerifiedAt ? "verified" : "unverified");
       } else setAccountState("guest");
     }).catch(() => setAccountState("guest"));
   }, []);
-
-  useEffect(() => {
-    if (!accountId || !draftStorageKey) return;
-    try {
-      const raw = sessionStorage.getItem(draftStorageKey);
-      if (!raw) return;
-      const draft = JSON.parse(raw) as Partial<Customer>;
-      const fields: (keyof Customer)[] = ["name", "phone", "email", "address", "landmark", "city", "state", "pincode"];
-      if (!fields.every(field => typeof draft[field] === "string")) return;
-      setCustomer(current => ({ ...current, ...(draft as Customer) }));
-    } catch {
-      // An invalid local draft must not block checkout.
-    }
-  }, [accountId, draftStorageKey]);
 
   useEffect(() => {
     if (!accountId || !draftStorageKey || accountState !== "verified") return;
@@ -152,6 +158,9 @@ export default function CheckoutCustomerForm({
     }
   }, [accountId, accountState, customer, draftStorageKey]);
 
+  // This effect synchronizes React state with the browser's pending-payment
+  // recovery records. Keep these updates together to preserve payment safeguards.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (accountState !== "verified") return;
 
@@ -175,12 +184,10 @@ export default function CheckoutCustomerForm({
       setConfirmationPending(true);
     }
   }, [accountState, accountId, scopedStorageKey]);
-
-
-
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const cartKey = JSON.stringify(items);
-  const [reviewedCartKey, setReviewedCartKey] = useState("");
+
 
   const verifiedPreview =
     reviewedCartKey === cartKey && recoveryChecked
@@ -301,9 +308,9 @@ export default function CheckoutCustomerForm({
   }
 
 
-  function clearResolvedRecovery(
+  const clearResolvedRecovery = useCallback((
     resolvedCheckoutKey: string
-  ) {
+  ) => {
     if (!resolvedCheckoutKey) return;
 
     const keys = Array.from(
@@ -332,9 +339,9 @@ export default function CheckoutCustomerForm({
         // Preserve unreadable or unrelated recovery records.
       }
     }
-  }
+  }, []);
 
-  async function checkPaymentRecovery() {
+  const checkPaymentRecovery = useCallback(async () => {
     if (checkingRecovery || paying) return;
 
     setCheckingRecovery(true);
@@ -616,7 +623,23 @@ export default function CheckoutCustomerForm({
     } finally {
       setCheckingRecovery(false);
     }
-  }
+  }, [
+    checkingRecovery,
+    paying,
+    pendingStorageKey,
+    accountId,
+    accountEmail,
+    legacyRecovery,
+    scopedStorageKey,
+    legacyStorageKey,
+    items,
+    buyNowOnly,
+    draftStorageKey,
+    router,
+    recoveryPollAttempt,
+    cartKey,
+    clearResolvedRecovery
+  ]);
 
   useEffect(() => {
     if (
@@ -643,7 +666,8 @@ export default function CheckoutCustomerForm({
     paying,
     paidOrder,
     checkingRecovery,
-    recoveryPollAttempt
+    recoveryPollAttempt,
+    checkPaymentRecovery
   ]);
 
   async function paySecurely() {
@@ -710,9 +734,18 @@ export default function CheckoutCustomerForm({
         throw new Error(result.error || "Unable to initialize payment.");
       }
 
+      const isLocalHost = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
+      const expectedKeyPrefix =
+        result.environment === "TEST" && isLocalHost
+          ? "rzp_test_"
+          : result.environment === "LIVE"
+            ? "rzp_live_"
+            : null;
+
       if (
+        !expectedKeyPrefix ||
         typeof result.keyId !== "string" ||
-        !result.keyId.startsWith("rzp_live_") ||
+        !result.keyId.startsWith(expectedKeyPrefix) ||
         typeof result.razorpayOrderId !== "string" ||
         typeof result.orderId !== "string" ||
         typeof result.orderNumber !== "string" ||
@@ -921,14 +954,14 @@ export default function CheckoutCustomerForm({
             </div>
 
             <div className="skoc-actions">
-              <a href="/account" className="skoc-primary">
+              <Link href="/account" className="skoc-primary">
                 View My Orders
                 <span aria-hidden="true">→</span>
-              </a>
+              </Link>
 
-              <a href="/shop" className="skoc-secondary">
+              <Link href="/shop" className="skoc-secondary">
                 Continue Shopping
-              </a>
+              </Link>
             </div>
 
             <p className="skoc-secure">

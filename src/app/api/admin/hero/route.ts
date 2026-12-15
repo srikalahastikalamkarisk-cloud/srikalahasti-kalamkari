@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { HOMEPAGE_HERO_SLIDES_CACHE_TAG } from "@/lib/hero-slides";
+import { revalidateTag } from "next/cache";
+
 import { getCurrentAdmin } from "@/lib/admin-auth";
 import { validOrigin } from "@/lib/admin/origin";
 import { readBoundedBody } from "@/lib/payments/request-guard-stream";
@@ -21,8 +24,11 @@ const slideInput = z.object({
   desktopSourceUrl: z.string().max(2000).nullable().optional(),
   mobileSourceUrl: z.string().max(2000).nullable().optional(),
   posterImage: z.string().max(2000).nullable().optional(),
+  showText: z.boolean().default(true),
+  showPrimaryButton: z.boolean().default(true),
+  showSecondaryButton: z.boolean().default(true),
   eyebrow: z.string().max(191).default(""),
-  title: z.string().trim().min(1).max(191),
+  title: z.string().trim().max(191).default(""),
   highlight: z.string().max(191).default(""),
   description: z.string().max(3000).default(""),
   primaryLabel: z.string().max(191).default(""),
@@ -37,7 +43,9 @@ const slideInput = z.object({
   animation: z.enum(["fade", "zoom", "slide"]).default("fade"),
   textPosition: z.enum(["left", "center", "right"]).default("left"),
   overlayOpacity: z.number().min(0).max(1).default(0.48),
-}).strict();
+}).strict().superRefine((data, ctx) => {
+  if (data.showText && !data.title.trim()) ctx.addIssue({ code: "custom", path: ["title"], message: "Slide title is required when text is enabled." });
+});
 
 function validLink(value: string) {
   if (!value) return true;
@@ -134,6 +142,7 @@ export async function POST(req: NextRequest) {
       return tx.heroSlide.create({ data: { ...data, sortOrder: (last?.sortOrder ?? -1) + 1 } });
     });
 
+    revalidateTag(HOMEPAGE_HERO_SLIDES_CACHE_TAG, { expire: 0 });
     return NextResponse.json(
       { success: true, slide },
       { status: 201 }

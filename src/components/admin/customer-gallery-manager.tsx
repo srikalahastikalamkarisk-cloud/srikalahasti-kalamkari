@@ -72,8 +72,39 @@ export default function CustomerGalleryManager() {
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+
+    async function initialLoad() {
+      try {
+        const [galleryResponse, mediaResponse] = await Promise.all([
+          fetch("/api/admin/customer-gallery"),
+          fetch("/api/admin/media"),
+        ]);
+
+        if (!galleryResponse.ok || !mediaResponse.ok) {
+          throw new Error("Unable to load gallery or media library.");
+        }
+
+        const galleryData = await galleryResponse.json();
+        const mediaData = await mediaResponse.json();
+
+        if (!active) return;
+        setPhotos(galleryData.photos ?? []);
+        setAssets(mediaData.assets ?? []);
+      } catch (error) {
+        if (!active) return;
+        setNotice(error instanceof Error ? error.message : "Unable to load gallery.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void initialLoad();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function edit(photo: Photo) {
     setEditingId(photo.id);

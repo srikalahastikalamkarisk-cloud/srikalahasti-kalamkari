@@ -29,6 +29,9 @@ export default function StorefrontMotion() {
 
     const mobile = window.matchMedia("(max-width: 767px)").matches;
 
+    // Mobile reveal animations are disabled in CSS; skip observer work entirely.
+    if (mobile) return;
+
     // Avoid catalog-wide reveal processing on mobile.
     if (mobile && route !== "" &&
         route !== "about" &&
@@ -95,9 +98,11 @@ export default function StorefrontMotion() {
       });
     };
 
-    let frame = requestAnimationFrame(scan);
+    let frame = 0;
+    let initialScanTimer = 0;
 
-    // Support newly rendered catalog results.
+    // Let React finish hydrating server-rendered sections before
+    // adding animation classes to their DOM elements.
     const root = document.querySelector("main");
 
     const changes = new MutationObserver(records => {
@@ -107,14 +112,20 @@ export default function StorefrontMotion() {
       frame = requestAnimationFrame(scan);
     });
 
-    if (root && !mobile) {
-      changes.observe(root, {
-        childList: true,
-        subtree: true,
-      });
-    }
+    initialScanTimer = window.setTimeout(() => {
+      frame = requestAnimationFrame(scan);
+
+      // Observe later content changes only after initial hydration settles.
+      if (root && !mobile) {
+        changes.observe(root, {
+          childList: true,
+          subtree: true,
+        });
+      }
+    }, 2000);
 
     return () => {
+      window.clearTimeout(initialScanTimer);
       cancelAnimationFrame(frame);
       observer.disconnect();
       changes.disconnect();

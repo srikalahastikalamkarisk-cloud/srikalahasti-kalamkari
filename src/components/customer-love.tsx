@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Star, X } from "lucide-react";
 import type {
@@ -16,7 +16,10 @@ type Props = {
 
 function useAutoScroll<T extends HTMLElement>(enabled: boolean) {
   const ref = useRef<T>(null);
-  const paused = useRef(false);
+
+  const attachRef = useCallback((element: T | null) => {
+    ref.current = element;
+  }, []);
 
   useEffect(() => {
     const element = ref.current;
@@ -49,7 +52,7 @@ function useAutoScroll<T extends HTMLElement>(enabled: boolean) {
     return () => observer.disconnect();
   }, [enabled]);
 
-  return { ref, paused };
+  return attachRef;
 }
 
 export default function CustomerLove({ photos, reviews }: Props) {
@@ -97,7 +100,7 @@ export default function CustomerLove({ photos, reviews }: Props) {
                 aria-label="Customer photo gallery"
                 tabIndex={0}
               >
-                <div ref={gallery.ref} className="clp-inner-track">
+                <div ref={gallery} className="clp-inner-track">
                 {repeatedPhotos.map((photo, index) => (
                   <figure
                     className="clp-photo"
@@ -108,8 +111,9 @@ export default function CustomerLove({ photos, reviews }: Props) {
                       src={photo.src}
                       alt={index < photos.length ? photo.alt : ""}
                       fill
-                      unoptimized
                       sizes="(max-width: 650px) 45vw, 13vw"
+                      loading="lazy"
+                      fetchPriority="auto"
                       style={{ objectFit: "cover" }}
                     />
                     {photo.caption && (
@@ -144,7 +148,7 @@ export default function CustomerLove({ photos, reviews }: Props) {
                 aria-label="Customer reviews"
                 tabIndex={0}
               >
-                <div ref={reviewTrack.ref} className="clp-inner-track">
+                <div ref={reviewTrack} className="clp-inner-track">
                 {repeatedReviews.map((review, index) => (
                   <button
                     type="button"

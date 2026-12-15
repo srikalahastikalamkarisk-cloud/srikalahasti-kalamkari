@@ -17,12 +17,16 @@ export default function ResetPasswordForm() {
   const requirements = getPasswordRequirements(password);
   const validToken = isAdminResetTokenFormatValid(token);
 
+  // Read the one-time reset token from the browser URL after hydration,
+  // then immediately remove the fragment from browser history.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const tokenFromFragment = new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
     setToken(tokenFromFragment);
     window.history.replaceState(null, "", window.location.pathname);
     setInitialized(true);
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

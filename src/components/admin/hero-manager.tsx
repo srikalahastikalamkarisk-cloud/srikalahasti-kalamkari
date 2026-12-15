@@ -21,6 +21,9 @@ type Slide = {
   desktopSourceUrl?: string | null;
   mobileSourceUrl?: string | null;
   posterImage?: string | null;
+  showText: boolean;
+  showPrimaryButton: boolean;
+  showSecondaryButton: boolean;
   eyebrow: string;
   title: string;
   highlight: string;
@@ -50,6 +53,9 @@ const emptySlide = {
   desktopSourceUrl: "",
   mobileSourceUrl: "",
   posterImage: "",
+  showText: true,
+  showPrimaryButton: true,
+  showSecondaryButton: true,
   eyebrow: "",
   title: "",
   highlight: "",
@@ -220,13 +226,13 @@ export default function HeroManager() {
 
     if (!file) return;
 
-    if (!/\.(mp4|mov|avi|mkv|webm|m4v|mpeg|mpg|3gp|wmv)$/i.test(file.name)) {
+    if (!/\.mp4$/i.test(file.name)) {
       setError("Choose a supported video file.");
       return;
     }
 
-    if (file.size > 50 * 1024 * 1024) {
-      setError("Maximum video size is 50 MB.");
+    if (file.size > 100 * 1024 * 1024) {
+      setError("Maximum video size is 100 MB.");
       return;
     }
 
@@ -283,6 +289,9 @@ export default function HeroManager() {
       desktopSourceUrl: slide.desktopSourceUrl || (externalTypes.includes(slide.mediaType as typeof externalTypes[number]) ? slide.videoUrl : "") || "",
       mobileSourceUrl: slide.mobileSourceUrl ?? "",
       posterImage: slide.posterImage ?? "",
+      showText: slide.showText ?? true,
+      showPrimaryButton: slide.showPrimaryButton ?? true,
+      showSecondaryButton: slide.showSecondaryButton ?? true,
       eyebrow: slide.eyebrow,
       title: slide.title,
       highlight: slide.highlight,
@@ -311,8 +320,8 @@ export default function HeroManager() {
   }
 
   async function save() {
-    if (!form.title.trim()) {
-      setError("Slide title is required.");
+    if (form.showText && !form.title.trim()) {
+      setError("Slide title is required when text is enabled.");
       return;
     }
     if (["youtube", "instagram", "pinterest", "direct"].includes(form.mediaType)) {
@@ -696,11 +705,11 @@ export default function HeroManager() {
                     </div>
                     <span className="hero-manager__filename">{form[target] ? mediaFilename(target, form[target]) : "No image selected"}</span>
                     <div className="hero-manager__asset-actions">
-                      <button type="button" onClick={() => imageInputs.current[target]?.click()}><Replace size={15} />Replace</button>
+                      <button type="button" onClick={() => imageInputs.current[target]?.click()}><ImageIcon size={15} />Upload Image</button>
                       <button type="button" onClick={() => void openMedia(target)}>Media Library</button>
                       {form[target] && <button type="button" className="is-remove" onClick={() => removeMedia(target)}><Trash2 size={15} />Remove</button>}
                     </div>
-                    <input ref={node => { imageInputs.current[target] = node; }} className="hero-manager__hidden-input" type="file" accept="image/jpeg,image/png,image/webp,image/bmp,image/x-ms-bmp,image/tiff,image/avif,.bmp,.tif,.tiff,.avif" disabled={uploading} onChange={event => void uploadImage(event, target)} aria-label={`Replace ${label}`} />
+                    <input ref={node => { imageInputs.current[target] = node; }} className="hero-manager__hidden-input" type="file" accept="image/jpeg,image/png,image/webp,image/bmp,image/x-ms-bmp,image/tiff,image/avif,.bmp,.tif,.tiff,.avif" disabled={uploading} onChange={event => void uploadImage(event, target)} aria-label={`Upload image for ${label}`} />
                   </article>
                 ))}
               </div>
@@ -722,7 +731,7 @@ export default function HeroManager() {
                       <button type="button" onClick={() => videoInputs.current[target]?.click()}><Replace size={15} />Replace</button>
                       {form[target] && <button type="button" className="is-remove" onClick={() => removeMedia(target)}><Trash2 size={15} />Remove</button>}
                     </div>
-                    <input ref={node => { videoInputs.current[target] = node; }} className="hero-manager__hidden-input" type="file" accept="video/mp4,.mp4" disabled={videoUploading} onChange={event => void uploadVideo(event, target)} aria-label={`Replace ${label}`} />
+                    <input ref={node => { videoInputs.current[target] = node; }} className="hero-manager__hidden-input" type="file" accept="video/mp4,.mp4" disabled={videoUploading} onChange={event => void uploadVideo(event, target)} aria-label={`Upload image for ${label}`} />
                   </article>
                 ))}
               </div>
@@ -767,11 +776,11 @@ export default function HeroManager() {
                   ) : <span>Optional image shown while video is unavailable</span>}</div>
                   {form.posterImage && <span className="hero-manager__filename">{mediaFilename("posterImage", form.posterImage)}</span>}
                   <div className="hero-manager__asset-actions">
-                    <button type="button" onClick={() => imageInputs.current.posterImage?.click()}><Replace size={15} />Replace</button>
+                    <button type="button" onClick={() => imageInputs.current.posterImage?.click()}><ImageIcon size={15} />Upload Image</button>
                     <button type="button" onClick={() => void openMedia("posterImage")}>Media Library</button>
                     {form.posterImage && <button type="button" className="is-remove" onClick={() => removeMedia("posterImage")}><Trash2 size={15} />Remove</button>}
                   </div>
-                  <input ref={node => { imageInputs.current.posterImage = node; }} className="hero-manager__hidden-input" type="file" accept="image/jpeg,image/png,image/webp,image/bmp,image/x-ms-bmp,image/tiff,image/avif,.bmp,.tif,.tiff,.avif" disabled={uploading} onChange={event => void uploadImage(event, "posterImage")} aria-label="Replace poster image" />
+                  <input ref={node => { imageInputs.current.posterImage = node; }} className="hero-manager__hidden-input" type="file" accept="image/jpeg,image/png,image/webp,image/bmp,image/x-ms-bmp,image/tiff,image/avif,.bmp,.tif,.tiff,.avif" disabled={uploading} onChange={event => void uploadImage(event, "posterImage")} aria-label="Upload poster image" />
                 </article>
               </div>
             )}
@@ -779,6 +788,9 @@ export default function HeroManager() {
 
           <h3 className="hero-manager__section-title">C · Slide content</h3>
           <div className="hero-manager__content-grid">
+            <label className="hero-manager__check"><input type="checkbox" checked={form.showText} onChange={e => setForm(prev => ({ ...prev, showText: e.target.checked }))} /> Show text</label>
+            <label className="hero-manager__check"><input type="checkbox" checked={form.showPrimaryButton} onChange={e => setForm(prev => ({ ...prev, showPrimaryButton: e.target.checked }))} /> Show primary button</label>
+            <label className="hero-manager__check"><input type="checkbox" checked={form.showSecondaryButton} onChange={e => setForm(prev => ({ ...prev, showSecondaryButton: e.target.checked }))} /> Show secondary button</label>
             {field("title", "Title")}
             {field("highlight", "Highlighted text")}
             {field("eyebrow", "Eyebrow (optional)")}

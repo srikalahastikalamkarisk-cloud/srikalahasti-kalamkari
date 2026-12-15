@@ -1,0 +1,930 @@
+.skad-billing{padding:28px 30px 60px;color:var(--skad-ink);min-width:0}
+.skad-billing-heading,.skad-billing-card-title,.skad-billing-preview-actions{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.skad-billing-heading{margin-bottom:24px}.skad-billing-heading h1{font-size:28px;margin:3px 0 6px;color:var(--skad-heading)}.skad-billing-heading p{margin:0;color:var(--skad-muted)}
+.skad-billing-eyebrow{font-size:11px;letter-spacing:1.5px;font-weight:800;color:var(--skad-accent)}
+.skad-billing-layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;align-items:start}
+.skad-billing-form{display:grid;gap:16px;min-width:0}.skad-billing-card{background:var(--skad-surface);border:1px solid var(--skad-border);border-radius:13px;padding:20px;box-shadow:0 3px 15px #00000008;min-width:0}
+.skad-billing-card h2{font-size:16px;color:var(--skad-heading);margin:0 0 16px;display:flex;align-items:center;gap:8px}
+.skad-billing-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.skad-billing-fields label,.skad-billing-item label{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--skad-muted);min-width:0}
+.skad-billing-fields .wide{grid-column:1/-1}
+.skad-billing input,.skad-billing textarea,.skad-billing select,.skad-billing-preview-actions select{width:100%;min-width:0;border:1px solid var(--skad-border);border-radius:8px;padding:10px 11px;background:var(--skad-page);color:var(--skad-ink);font:inherit;font-size:13px;outline-color:var(--skad-accent)}
+.skad-billing-item{display:grid;grid-template-columns:minmax(150px,2fr) repeat(2,minmax(75px,.8fr)) minmax(65px,.6fr) minmax(90px,.9fr) minmax(95px,1fr) 28px;gap:9px;align-items:end;padding:13px 0;border-top:1px solid var(--skad-border)}
+.skad-billing-item:first-of-type{border-top:0}.skad-billing-line-total{display:grid;gap:5px;padding-bottom:10px}.skad-billing-line-total small{color:var(--skad-muted);font-size:11px}.skad-billing-line-total strong{font-size:14px}
+.skad-billing-remove,.skad-billing-icon-button{border:0;background:transparent;color:var(--skad-error);padding:6px;cursor:pointer}
+.skad-billing-primary,.skad-billing-secondary,.skad-billing-whatsapp{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:8px;padding:11px 16px;font-weight:750;cursor:pointer;font-size:13px}
+.skad-billing-primary{background:var(--skad-primary-button);color:var(--skad-button-text)}.skad-billing-primary:disabled{opacity:.6;cursor:wait}
+.skad-billing-secondary{background:var(--skad-surface-soft);color:var(--skad-ink);border:1px solid var(--skad-border)}.skad-billing-secondary.small{padding:7px 11px}
+.skad-billing-whatsapp{background:#16864b;color:white}
+.skad-billing-total-card{max-width:440px;margin-left:auto;width:100%}.skad-billing-total-row,.skad-billing-grand-total{display:flex;justify-content:space-between;padding:7px 0;font-size:13px}.skad-billing-grand-total{border-top:1px solid var(--skad-border);margin-top:8px;padding-top:14px;font-size:17px;color:var(--skad-heading)}.skad-billing-message{font-size:13px;color:var(--skad-success)}
+.skad-billing-total-card>.skad-billing-primary{width:100%;margin-top:10px}
+.skad-billing-history{position:sticky;top:20px}.skad-billing-muted{font-size:13px;color:var(--skad-muted)}
+.skad-billing-history-row{display:flex;align-items:center;gap:6px;border-top:1px solid var(--skad-border);padding:10px 0}
+.skad-billing-history-open{display:grid;gap:4px;flex:1;text-align:left;border:0;background:transparent;color:var(--skad-ink);cursor:pointer;min-width:0}.skad-billing-history-open strong{font-size:12px;color:var(--skad-heading)}.skad-billing-history-open small{font-size:11px;color:var(--skad-muted)}.skad-billing-history-open b{font-size:13px}
+.skad-billing-preview{margin-top:25px}.skad-billing-preview-actions{justify-content:flex-end;margin-bottom:14px;flex-wrap:wrap}.skad-billing-preview-actions>div{margin-right:auto;display:grid;gap:3px}.skad-billing-preview-actions span{font-size:12px;color:var(--skad-muted)}
+.skad-invoice-paper{max-width:850px;margin:0 auto;background:white;color:#202633;padding:42px;box-shadow:0 5px 25px #00000012;border:1px solid #e5e5e5}
+.skad-invoice-header{display:flex;justify-content:space-between;gap:20px;padding-bottom:22px;border-bottom:2px solid var(--skad-accent)}.skad-invoice-header h1{font-size:25px;margin:0 0 8px;color:var(--skad-primary)}.skad-invoice-header p{margin:4px 0;font-size:12px;color:#555}
+.skad-invoice-label{display:grid;align-content:start;justify-items:end;gap:6px}.skad-invoice-label strong{font-size:19px;color:var(--skad-primary)}.skad-invoice-label small{font-size:12px}
+.skad-invoice-customer{display:grid;gap:5px;padding:20px 0;font-size:13px}.skad-invoice-paper table{width:100%;border-collapse:collapse;font-size:12px}.skad-invoice-paper th{background:var(--skad-primary);color:white;text-align:left;padding:11px 9px}.skad-invoice-paper td{padding:11px 9px;border-bottom:1px solid #e5e5e5}.skad-invoice-paper th:first-child,.skad-invoice-paper td:first-child{text-align:center}
+.skad-invoice-totals{width:min(330px,100%);margin:20px 0 20px auto}.skad-invoice-totals div{display:flex;justify-content:space-between;padding:7px 0;font-size:13px}.skad-invoice-totals .grand{border-top:2px solid var(--skad-accent);font-size:17px;color:var(--skad-primary);padding-top:12px}
+.skad-invoice-footer{display:flex;justify-content:space-between;gap:20px;border-top:1px solid #ddd;padding-top:25px;margin-top:35px;font-size:12px;color:#555}
+@media(max-width:1050px){.skad-billing-layout{grid-template-columns:1fr}.skad-billing-history{position:static}.skad-billing-item{grid-template-columns:repeat(3,minmax(0,1fr))}.skad-billing-item .item-name{grid-column:span 2}.skad-billing-line-total{padding:8px 0}.skad-billing-remove{justify-self:end}}
+@media(max-width:650px){.skad-billing{padding:18px 12px 40px}.skad-billing-heading{align-items:flex-start}.skad-billing-heading h1{font-size:23px}.skad-billing-heading>button{padding:9px}.skad-billing-card{padding:15px}.skad-billing-fields{grid-template-columns:1fr}.skad-billing-fields .wide{grid-column:auto}.skad-billing-item{grid-template-columns:repeat(2,minmax(0,1fr))}.skad-billing-item .item-name{grid-column:1/-1}.skad-billing-preview-actions{justify-content:flex-start}.skad-invoice-paper{padding:18px}.skad-invoice-header h1{font-size:18px}.skad-invoice-paper table{font-size:10px}.skad-invoice-paper th,.skad-invoice-paper td{padding:7px 4px}}
+@media print{body *{visibility:hidden!important}.skad-invoice-paper,.skad-invoice-paper *{visibility:visible!important}.skad-invoice-paper{position:absolute;left:0;top:0;width:100%;max-width:none;margin:0;border:0;box-shadow:none;padding:12mm}.skad-invoice-paper.thermal{width:80mm;padding:4mm;font-size:10px}.skad-invoice-paper.thermal .skad-invoice-header{display:block}.skad-invoice-paper.thermal .skad-invoice-label{justify-items:start;margin-top:10px}.skad-invoice-paper.thermal table{font-size:9px}.skad-invoice-paper.thermal th,.skad-invoice-paper.thermal td{padding:5px 2px}.skad-invoice-paper.thermal .skad-invoice-footer{font-size:10px}}
+
+/* Mobile-first billing form and dropdown improvements */
+.skad-billing select,
+.skad-billing-preview-actions select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 38px 11px 13px;
+  border: 1px solid var(--skad-border);
+  border-radius: 10px;
+  background-color: var(--skad-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 13px center;
+  background-size: 16px;
+  color: var(--skad-ink);
+  cursor: pointer;
+}
+
+.skad-billing select:focus,
+.skad-billing input:focus,
+.skad-billing textarea:focus {
+  border-color: var(--skad-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--skad-accent) 15%, transparent);
+}
+
+.skad-billing select option {
+  background: var(--skad-surface);
+  color: var(--skad-ink);
+}
+
+.skad-billing input,
+.skad-billing textarea {
+  min-height: 44px;
+  border-radius: 10px;
+}
+
+.skad-billing textarea {
+  min-height: 76px;
+}
+
+.skad-billing button {
+  touch-action: manipulation;
+}
+
+.skad-billing-history-row {
+  flex-wrap: wrap;
+}
+
+.skad-billing-history-row .skad-billing-icon-button {
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 8px;
+  background: var(--skad-surface-soft);
+  color: var(--skad-ink);
+}
+
+@media (max-width: 650px) {
+  .skad-billing {
+    padding: 14px 10px 35px;
+    overflow-x: hidden;
+  }
+
+  .skad-billing-heading {
+    gap: 8px;
+    align-items: center;
+  }
+
+  .skad-billing-heading h1 {
+    font-size: 21px;
+  }
+
+  .skad-billing-heading > button {
+    flex-shrink: 0;
+    min-height: 42px;
+    font-size: 12px;
+  }
+
+  .skad-billing-card {
+    padding: 14px;
+    border-radius: 12px;
+  }
+
+  .skad-billing-card h2 {
+    font-size: 15px;
+  }
+
+  .skad-billing-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+
+  .skad-billing-fields label,
+  .skad-billing-item label {
+    font-size: 12px;
+  }
+
+  .skad-billing select,
+  .skad-billing-preview-actions select {
+    font-size: 14px;
+    min-height: 46px;
+  }
+
+  .skad-billing-item {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+    padding: 15px 0;
+  }
+
+  .skad-billing-item .item-name {
+    grid-column: 1 / -1;
+  }
+
+  .skad-billing-item label input {
+    width: 100%;
+  }
+
+  .skad-billing-line-total {
+    min-height: 44px;
+    align-content: center;
+    padding: 4px 0;
+  }
+
+  .skad-billing-remove {
+    justify-self: end;
+    align-self: center;
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 9px;
+    background: var(--skad-surface-soft);
+  }
+
+  .skad-billing-card-title {
+    align-items: center;
+  }
+
+  .skad-billing-primary,
+  .skad-billing-secondary,
+  .skad-billing-whatsapp {
+    min-height: 44px;
+  }
+
+  .skad-billing-total-card {
+    max-width: none;
+  }
+
+  .skad-billing-history {
+    min-width: 0;
+  }
+
+  .skad-billing-history-row {
+    gap: 5px;
+  }
+
+  .skad-billing-history-open small {
+    overflow-wrap: anywhere;
+  }
+
+  .skad-billing-preview-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .skad-billing-preview-actions > div {
+    grid-column: 1 / -1;
+  }
+
+  .skad-billing-preview-actions label {
+    grid-column: 1 / -1;
+  }
+
+  .skad-billing-preview-actions button {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .skad-invoice-paper {
+    width: 100%;
+    padding: 13px;
+    overflow-x: auto;
+  }
+
+  .skad-invoice-paper table {
+    min-width: 430px;
+  }
+}
+
+@media (max-width: 380px) {
+  .skad-billing {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .skad-billing-card {
+    padding: 11px;
+  }
+
+  .skad-billing-heading h1 {
+    font-size: 19px;
+  }
+
+  .skad-billing-item {
+    gap: 8px;
+  }
+}
+
+/* Refined original dropdown typography */
+.skad-billing-fields select {
+  font-weight: 500;
+  letter-spacing: 0;
+  font-size: 14px;
+}
+
+.skad-billing-fields select option {
+  font-weight: 400;
+  font-size: 14px;
+}
+
+@media (max-width: 650px) {
+  .skad-billing-fields select {
+    font-size: 15px;
+    font-weight: 500;
+  }
+}
+
+/* Premium portal dropdowns */
+.skad-billing .skad-premium-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 68px;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--skad-border);
+  border-radius: 12px;
+  background: var(--skad-page);
+  color: var(--skad-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.skad-premium-select-arrow {
+  color: var(--skad-muted);
+  font-size: 20px;
+}
+
+.skad-premium-select-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.skad-premium-select-menu {
+  position: fixed;
+  z-index: 9999;
+  box-sizing: border-box;
+  padding: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--skad-border);
+  border-radius: 13px;
+  background: var(--skad-surface);
+  box-shadow: 0 10px 28px rgba(0,0,0,.14);
+}
+
+.skad-premium-select-option {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--skad-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.skad-premium-select-option.active {
+  background: color-mix(in srgb, var(--skad-accent) 13%, var(--skad-surface));
+  color: var(--skad-heading);
+  font-weight: 600;
+}
+
+@media (max-width: 650px) {
+  .skad-billing .skad-premium-select {
+    min-height: 58px;
+    font-size: 15px;
+  }
+
+  .skad-premium-select-option {
+    min-height: 42px;
+    font-size: 14px;
+  }
+}
+
+/* Dropdown popup visibility and layering fix */
+.skad-premium-select-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 99998 !important;
+  background: transparent !important;
+}
+
+.skad-premium-select-menu {
+  position: fixed !important;
+  z-index: 99999 !important;
+  display: block !important;
+  box-sizing: border-box !important;
+  padding: 6px !important;
+  background: var(--skad-surface, #fff) !important;
+  opacity: 1 !important;
+  border: 1px solid var(--skad-border) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 12px 30px rgba(0,0,0,.18) !important;
+  isolation: isolate;
+}
+
+.skad-premium-select-option {
+  display: flex !important;
+  position: relative !important;
+  width: 100% !important;
+  min-height: 44px !important;
+  padding: 10px 12px !important;
+  background: transparent !important;
+  color: var(--skad-ink) !important;
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+}
+
+.skad-premium-select-option.active {
+  background: var(--skad-surface-soft) !important;
+  color: var(--skad-heading) !important;
+  font-weight: 600 !important;
+}
+
+/* Premium A4 invoice design */
+.skad-invoice-paper {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 850px;
+  min-height: 1050px;
+  margin: 0 auto;
+  padding: 48px 52px;
+  background: #fffefa;
+  color: #25291f;
+  border: 1px solid #e5dfca;
+  box-shadow: 0 8px 35px rgba(30,25,10,.09);
+  font-family: Arial, sans-serif;
+}
+
+.skad-pdf-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.skad-pdf-brand { min-width: 0; }
+.skad-pdf-overline {
+  display: block;
+  margin-bottom: 12px;
+  color: #a58a48;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.skad-pdf-brand h1 {
+  margin: 0 0 10px;
+  color: #283c32;
+  font-family: Georgia, serif;
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.skad-pdf-brand p {
+  margin: 4px 0;
+  color: #66675f;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.skad-pdf-invoice-meta {
+  display: grid;
+  justify-items: end;
+  gap: 7px;
+  flex-shrink: 0;
+  font-size: 11px;
+}
+
+.skad-pdf-tax-label {
+  padding: 7px 12px;
+  background: #293d32;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.skad-pdf-invoice-meta strong {
+  color: #a18442;
+  font-size: 15px;
+}
+
+.skad-pdf-invoice-meta span:not(.skad-pdf-tax-label) {
+  margin-top: 7px;
+  color: #777;
+}
+
+.skad-pdf-gold-rule {
+  height: 2px;
+  margin: 25px 0;
+  background: linear-gradient(90deg, #a18442, #e8d9ad, #a18442);
+}
+
+.skad-pdf-billto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 30px;
+  padding: 17px 20px;
+  border: 1px solid #e8e1d0;
+  background: #faf8f0;
+}
+
+.skad-pdf-section-label {
+  color: #a18442;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.skad-pdf-billto h3 {
+  margin: 8px 0 4px;
+  color: #293d32;
+  font-family: Georgia, serif;
+  font-size: 17px;
+}
+
+.skad-pdf-billto p {
+  margin: 0;
+  color: #666;
+  font-size: 11px;
+}
+
+.skad-pdf-copy-label {
+  color: #9b8a62;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.skad-invoice-paper .skad-pdf-table-wrap { width: 100%; }
+
+.skad-invoice-paper table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.skad-invoice-paper th {
+  padding: 13px 10px;
+  background: #293d32;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .3px;
+  text-align: left;
+}
+
+.skad-invoice-paper td {
+  padding: 15px 10px;
+  border-bottom: 1px solid #eee9dc;
+  color: #44483f;
+  font-size: 11px;
+}
+
+.skad-invoice-paper th:first-child,
+.skad-invoice-paper td:first-child { text-align: center; }
+
+.skad-invoice-paper .skad-pdf-product {
+  color: #283c32;
+  font-weight: 600;
+}
+
+.skad-invoice-paper .skad-pdf-amount {
+  color: #293d32;
+  font-weight: 700;
+}
+
+.skad-pdf-bottom {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(230px,.9fr);
+  gap: 35px;
+  margin-top: 35px;
+}
+
+.skad-pdf-payment p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 250px;
+  margin: 13px 0;
+  color: #777;
+  font-size: 11px;
+}
+
+.skad-pdf-payment p strong {
+  color: #293d32;
+  text-transform: capitalize;
+}
+
+.skad-pdf-payment-status { color: #63834d !important; }
+
+.skad-pdf-notes {
+  margin-top: 24px;
+  color: #777;
+  font-size: 11px;
+}
+
+.skad-pdf-notes p {
+  display: block;
+  line-height: 1.6;
+}
+
+.skad-pdf-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 9px 0;
+  color: #696b63;
+  font-size: 11px;
+}
+
+.skad-pdf-totals b { color: #343b32; }
+
+.skad-pdf-totals .skad-pdf-grand {
+  align-items: center;
+  margin-top: 10px;
+  padding: 17px 15px;
+  background: #293d32;
+  color: #fff;
+  font-size: 13px;
+}
+
+.skad-pdf-grand strong {
+  color: #f1dfaa;
+  font-size: 19px;
+}
+
+.skad-pdf-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 25px;
+  margin-top: 65px;
+  padding-top: 20px;
+  border-top: 1px solid #e7e0ce;
+}
+
+.skad-pdf-footer > div:first-child strong {
+  color: #293d32;
+  font-family: Georgia, serif;
+  font-size: 16px;
+}
+
+.skad-pdf-footer p {
+  max-width: 260px;
+  color: #888;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.skad-pdf-signature {
+  min-width: 165px;
+  text-align: center;
+  color: #555;
+  font-size: 10px;
+}
+
+.skad-pdf-signature > div {
+  height: 35px;
+  margin-top: 12px;
+  border-bottom: 1px solid #777;
+}
+
+.skad-pdf-signature small {
+  display: block;
+  margin-top: 7px;
+  color: #888;
+}
+
+.skad-pdf-bottom-line {
+  margin-top: 35px;
+  color: #a18442;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-align: center;
+}
+
+@media (max-width: 650px) {
+  .skad-invoice-paper {
+    min-height: 0;
+    padding: 22px 16px;
+  }
+  .skad-pdf-header { gap: 12px; }
+  .skad-pdf-brand h1 { font-size: 19px; }
+  .skad-pdf-overline { font-size: 7px; letter-spacing: 1px; }
+  .skad-pdf-invoice-meta { font-size: 9px; }
+  .skad-pdf-invoice-meta strong { font-size: 11px; }
+  .skad-pdf-billto { padding: 13px; }
+  .skad-pdf-bottom { grid-template-columns: 1fr; gap: 15px; }
+  .skad-pdf-footer { margin-top: 35px; }
+}
+
+@media print {
+  .skad-invoice-paper {
+    width: 210mm;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 15mm;
+    border: 0;
+    box-shadow: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .skad-invoice-paper.thermal {
+    width: 80mm;
+    padding: 4mm;
+  }
+  .skad-invoice-paper.thermal .skad-pdf-header,
+  .skad-invoice-paper.thermal .skad-pdf-bottom,
+  .skad-invoice-paper.thermal .skad-pdf-footer {
+    display: block;
+  }
+  .skad-invoice-paper.thermal .skad-pdf-invoice-meta {
+    justify-items: start;
+    margin-top: 12px;
+  }
+  .skad-invoice-paper.thermal .skad-pdf-copy-label { display: none; }
+  .skad-invoice-paper.thermal .skad-pdf-bottom { margin-top: 20px; }
+  .skad-invoice-paper.thermal .skad-pdf-footer { margin-top: 25px; }
+}
+
+/* Final invoice theme mapping */
+.skad-invoice-paper {
+  background: var(--sk-theme-color-surface, #fffdf8) !important;
+  color: var(--sk-theme-color-body, #1c2737) !important;
+  border-color: var(--sk-theme-border, #b58a43) !important;
+}
+
+.skad-pdf-brand h1,
+.skad-pdf-billto h3,
+.skad-pdf-product,
+.skad-pdf-amount,
+.skad-pdf-totals b,
+.skad-pdf-payment p strong,
+.skad-pdf-footer > div:first-child strong {
+  color: var(--sk-theme-primary, #08162c) !important;
+}
+
+.skad-pdf-tax-label,
+.skad-invoice-paper th,
+.skad-pdf-totals .skad-pdf-grand {
+  background: var(--sk-theme-primary, #08162c) !important;
+  color: var(--sk-theme-color-buttonText, #fffdf8) !important;
+}
+
+.skad-pdf-grand strong {
+  color: var(--sk-theme-color-accentOnDark, var(--sk-theme-accent, #b58a43)) !important;
+}
+
+.skad-pdf-overline,
+.skad-pdf-section-label,
+.skad-pdf-invoice-meta strong,
+.skad-pdf-copy-label,
+.skad-pdf-bottom-line {
+  color: var(--sk-theme-accent, #b58a43) !important;
+}
+
+.skad-pdf-gold-rule {
+  background: var(--sk-theme-accent, #b58a43) !important;
+}
+
+.skad-pdf-billto {
+  background: var(--sk-theme-color-surfaceSoft, #f1e8d8) !important;
+  border-color: var(--sk-theme-border, #b58a43) !important;
+}
+
+/* Print only the invoice; remove admin page from print flow */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html, body {
+    width: 210mm !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #skad-invoice-paper,
+  #skad-invoice-paper * {
+    visibility: visible !important;
+  }
+
+  #skad-invoice-paper {
+    position: fixed !important;
+    inset: 0 auto auto 0 !important;
+    width: 210mm !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 10mm 12mm !important;
+    box-sizing: border-box !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  #skad-invoice-paper.thermal {
+    width: 80mm !important;
+    padding: 4mm !important;
+  }
+}
+
+/* Correct natural multi-page invoice printing */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html, body {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #skad-invoice-paper,
+  #skad-invoice-paper * {
+    visibility: visible !important;
+  }
+
+  #skad-invoice-paper {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    page-break-after: auto !important;
+    break-after: auto !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  #skad-invoice-paper table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  #skad-invoice-paper thead {
+    display: table-header-group;
+  }
+
+  #skad-invoice-paper tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #skad-invoice-paper .skad-pdf-billto,
+  #skad-invoice-paper .skad-pdf-bottom,
+  #skad-invoice-paper .skad-pdf-footer {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+/* FINAL FIX: isolate invoice from admin layout while printing */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* Hide every element that is not part of the invoice path */
+  body *:not(:has(#skad-invoice-paper)):not(#skad-invoice-paper):not(#skad-invoice-paper *) {
+    display: none !important;
+  }
+
+  /* Remove layout boxes from wrappers around the invoice */
+  body *:has(#skad-invoice-paper):not(#skad-invoice-paper) {
+    display: contents !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+  }
+
+  #skad-invoice-paper,
+  #skad-invoice-paper * {
+    visibility: visible !important;
+  }
+
+  #skad-invoice-paper {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    break-after: auto !important;
+    page-break-after: auto !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  #skad-invoice-paper .skad-pdf-billto,
+  #skad-invoice-paper .skad-pdf-bottom,
+  #skad-invoice-paper .skad-pdf-footer,
+  #skad-invoice-paper tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #skad-invoice-paper thead {
+    display: table-header-group;
+  }
+}

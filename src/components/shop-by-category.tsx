@@ -68,6 +68,7 @@ export default async function ShopByCategory() {
                         src={category.image}
                         alt={category.name}
                         fill
+                        loading="lazy"
                         unoptimized
                         sizes="(max-width: 767px) 30vw, 185px"
                         className="sk-category-image"

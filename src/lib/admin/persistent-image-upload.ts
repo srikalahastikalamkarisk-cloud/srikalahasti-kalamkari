@@ -1,5 +1,4 @@
 import { detectExtendedImage } from "./extended-image-format";
-import { optimizeImage } from "./image-optimizer";
 import { randomUUID } from "node:crypto";
 import { isValidRequestOrigin } from "@/lib/request-origin";
 import { writeFile } from "node:fs/promises";
@@ -7,7 +6,7 @@ import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import type { MediaStorageArea } from "./media-storage";
 
-const MAX_SIZE = 5 * 1024 * 1024;
+const MAX_SIZE = 20 * 1024 * 1024;
 const formats = {
   jpeg: { ext: "jpg", mime: "image/jpeg" },
   png: { ext: "png", mime: "image/png" },
@@ -22,7 +21,7 @@ function detectFormat(bytes: Uint8Array) {
 }
 
 export function createPersistentImageUploadHandler(options: {
-  area: "products" | "categories";
+  area: "products" | "categories" | "our-gallery-images";
   getCurrentAdmin: () => Promise<unknown>;
   getStorageRoot: () => Promise<string>;
   createId?: () => string;
@@ -34,12 +33,12 @@ export function createPersistentImageUploadHandler(options: {
 
     const contentLength = Number(req.headers.get("content-length"));
     if (!Number.isFinite(contentLength) || contentLength <= 0 || contentLength > MAX_SIZE + 1024 * 1024) {
-      return NextResponse.json({ error: "Upload must be 5 MB or smaller" }, { status: 413 });
+      return NextResponse.json({ error: "Image must be 20 MB or smaller" }, { status: 413 });
     }
     const form = await req.formData().catch(() => null);
     const file = form?.get("file");
     if (!(file instanceof File)) return NextResponse.json({ error: "Select an image file" }, { status: 400 });
-    if (file.size === 0 || file.size > MAX_SIZE) return NextResponse.json({ error: "Image must be between 1 byte and 5 MB" }, { status: 413 });
+    if (file.size === 0 || file.size > MAX_SIZE) return NextResponse.json({ error: "Image must be between 1 byte and 20 MB" }, { status: 413 });
 
     const bytes = new Uint8Array(await file.arrayBuffer());
     const format = detectFormat(bytes) ?? detectExtendedImage(bytes);
@@ -47,16 +46,11 @@ export function createPersistentImageUploadHandler(options: {
 
     try {
       const root = await options.getStorageRoot();
-      const optimized = await optimizeImage(
-        bytes,
-        options.area === "products" ? "product" : "category"
-      );
-
-      const filename = `${createId()}.${optimized.extension}`;
+      const filename = `${createId()}.${format.ext}`;
 
       await writeFile(
-        path.join(root, options.area, filename),
-        optimized.bytes,
+        path.join(/*turbopackIgnore: true*/ root, options.area, filename),
+        bytes,
         { flag: "wx", mode: 0o640 }
       );
 
@@ -64,10 +58,10 @@ export function createPersistentImageUploadHandler(options: {
         success: true,
         image: `/api/media/${options.area}/${filename}`,
         filename,
-        size: optimized.optimizedSize,
-        originalSize: optimized.originalSize,
-        optimized: optimized.optimized,
-        format: optimized.extension
+        size: bytes.byteLength,
+        originalSize: bytes.byteLength,
+        optimized: false,
+        format: format.ext
       }, { status: 201 });
     } catch (error) {
       console.error(`${options.area} image upload failed`, error);
@@ -76,4 +70,4 @@ export function createPersistentImageUploadHandler(options: {
   };
 }
 
-export type PersistentImageArea = Extract<MediaStorageArea, "products" | "categories">;
+export type PersistentImageArea = Extract<MediaStorageArea, "products" | "categories" | "our-gallery-images">;
