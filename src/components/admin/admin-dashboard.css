@@ -1127,3 +1127,25 @@ a.skad-action-row:hover{background:#f7f9fc}
     padding-inline: 4px;
   }
 }
+
+/* Dashboard: improve small heading and label contrast */
+.skad-app .skad-content .skad-eyebrow {
+  color: var(--skad-heading, #263d32) !important;
+  opacity: 1 !important;
+  font-weight: 800 !important;
+  letter-spacing: 1.5px;
+}
+
+.skad-app .skad-section-heading .skad-eyebrow,
+.skad-app .skad-panel-heading .skad-eyebrow,
+.skad-app .skad-welcome .skad-eyebrow {
+  color: var(--skad-heading, #263d32) !important;
+}
+
+.skad-app .skad-alert {
+  color: var(--skad-heading, #263d32) !important;
+}
+
+.skad-app .skad-alert strong {
+  color: var(--skad-heading, #263d32) !important;
+}

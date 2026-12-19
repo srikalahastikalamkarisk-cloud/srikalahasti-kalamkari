@@ -99,6 +99,7 @@ model MediaFolder {
 model MediaAsset {
   id          String           @id @default(cuid())
   storageKey  String           @unique @db.VarChar(255)
+  area        String           @default("products") @db.VarChar(32)
   filename    String           @db.VarChar(255)
   mimeType    String           @db.VarChar(100)
   sizeBytes   Int

@@ -1,0 +1,2 @@
+ALTER TABLE `MediaAsset`
+ADD COLUMN `area` VARCHAR(32) NOT NULL DEFAULT 'products';

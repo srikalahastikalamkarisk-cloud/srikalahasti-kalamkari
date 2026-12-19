@@ -119,6 +119,7 @@ export default function AboutKalamkariEditor() {
     try {
       const body = new FormData();
       body.set("file", await prepareImageUpload(file, "gallery"));
+      body.set("purpose", "about-kalamkari");
       const response = await fetch("/api/admin/media", { method: "POST", body });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Image upload failed.");

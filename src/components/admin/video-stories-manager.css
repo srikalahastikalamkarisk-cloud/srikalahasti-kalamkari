@@ -53,3 +53,15 @@
 .vsm-global-toggle.is-off{background:#fff0ed;color:#a52d20;border-color:#e6a49b}
 .vsm-global-toggle:disabled{opacity:.6;cursor:wait}
 @media(max-width:650px){.vsm-global-controls{width:100%;align-items:flex-start}.vsm-global-controls a{display:inline-block}}
+
+
+/* GREEN THEME - PRIMARY BUTTONS ONLY */
+.sk-admin-theme-root .vsm-actions button:not(.vsm-secondary):not(.vsm-danger),
+.sk-admin-theme-root .vsm-item-actions button:not(.vsm-secondary):not(.vsm-danger),
+.sk-admin-theme-root .vsm-list-header button:not(.vsm-secondary):not(.vsm-danger),
+.sk-admin-theme-root .vsm-header a,
+.sk-admin-theme-root .vsm-upload-button {
+  background: var(--skad-primary-button) !important;
+  border-color: var(--skad-accent) !important;
+  color: var(--skad-button-text) !important;
+}

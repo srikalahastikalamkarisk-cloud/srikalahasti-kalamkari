@@ -4,6 +4,7 @@ import { resolveCustomerOrderImages } from "@/lib/orders/customer-order-images";
 import { ShoppingBag, ArrowRight, Search } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import OrderDeleteAction from "@/components/admin/order-delete-action";
 import "./orders.css";
 
 export const dynamic = "force-dynamic";
@@ -169,7 +170,7 @@ export default async function OrdersPage({
             ) : (
               <div className="skorders-table-wrap">
                 <table className="skorders-table">
-                  <thead><tr><th>ORDER</th><th>CUSTOMER</th><th>PRODUCTS</th><th>TOTAL</th><th>ORDER STATUS</th><th>PAYMENT</th><th>INVENTORY</th><th>DETAILS</th></tr></thead>
+                  <thead><tr><th>ORDER</th><th>CUSTOMER</th><th>PRODUCTS</th><th>TOTAL</th><th>ORDER STATUS</th><th>PAYMENT</th><th>INVENTORY</th><th>DETAILS</th><th>ACTIONS</th></tr></thead>
                   <tbody>{orders.map(order => <tr key={order.id}>
                     <td data-label="Order"><strong>{order.orderNumber}</strong><small>{order.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</small></td>
                     <td data-label="Customer"><strong>{order.customerName}</strong><small>{order.customerPhone}</small></td>
@@ -206,6 +207,16 @@ export default async function OrdersPage({
                     <td data-label="Payment"><span className="skorders-status">{order.paymentStatus}</span></td>
                     <td data-label="Inventory"><span className="skorders-status">{order.inventoryStatus}</span></td>
                     <td data-label="Details"><Link href={`/admin/orders/${order.id}`} className="skorders-view">View <ArrowRight size={15}/></Link></td>
+                    <td data-label="Actions">
+                      <OrderDeleteAction
+                        orderId={order.id}
+                        orderNumber={order.orderNumber}
+                        eligible={
+                          order.orderStatus === "DELIVERED" ||
+                          order.createdAt.getTime() <= Date.now() - 10 * 24 * 60 * 60 * 1000
+                        }
+                      />
+                    </td>
                   </tr>)}</tbody>
                 </table>
               </div>

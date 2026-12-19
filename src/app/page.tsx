@@ -61,11 +61,7 @@ export default async function Home() {
 
       <AboutKalamkari {...aboutKalamkari} />
         {videoStories.length > 0 && (
-          <StoriesInMotion
-            stories={videoStories}
-            desktopVideosEnabled={desktopVideosEnabled}
-            mobileVideosEnabled={mobileVideosEnabled}
-          />
+          <StoriesInMotion stories={videoStories} />
         )}
         <CustomerLove photos={customerLove.photos} reviews={customerLove.reviews} />
 

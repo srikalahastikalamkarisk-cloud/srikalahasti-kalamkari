@@ -767,3 +767,98 @@
     max-width: 100%;
   }
 }
+
+/* Category ordering: visible arrow controls on desktop and mobile */
+.skcm-mobile-order-controls {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.skcm-mobile-order-controls button {
+  display: inline-grid !important;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid var(--sk-theme-color-border, #c9c4aa);
+  border-radius: 8px;
+  background: var(--sk-theme-color-surface, #fff);
+  color: var(--sk-theme-color-text, #17382c);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.skcm-mobile-order-controls button:disabled {
+  opacity: .3;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .skcm-mobile-order-controls button {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    font-size: 23px;
+  }
+}
+
+/* Premium category reorder arrows */
+.skcm-mobile-order-controls {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 7px;
+}
+
+.skcm-mobile-order-controls button {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  display: grid !important;
+  place-items: center;
+  padding: 0 !important;
+  border: 1px solid rgba(181, 138, 67, .35) !important;
+  border-radius: 10px !important;
+  background: linear-gradient(145deg, #fffdf7, #f2eee3) !important;
+  color: #315443 !important;
+  font-size: 21px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 5px rgba(30, 45, 35, .08);
+  transition: all .2s ease;
+}
+
+.skcm-mobile-order-controls button:not(:disabled):hover {
+  background: #315443 !important;
+  color: #fff !important;
+  border-color: #b58a43 !important;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(30, 45, 35, .16);
+}
+
+.skcm-mobile-order-controls button:disabled {
+  opacity: .3;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+@media (max-width: 768px) {
+  .skcm-mobile-order-controls {
+    gap: 6px;
+  }
+
+  .skcm-mobile-order-controls button {
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
+  }
+}

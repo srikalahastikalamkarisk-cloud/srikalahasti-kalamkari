@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentAdmin } from "@/lib/admin-auth";
 import { validOrigin } from "@/lib/admin/origin";
 import { detachImage } from "@/lib/admin/media-policy";
-import { assertManagedMediaAvailable, collectProtectedMedia, parseManagedMedia, queueReleasedMedia } from "@/lib/admin/global-media-references";
+import { assertManagedMediaAvailable, collectProtectedMedia, managedMediaAssetUrl, parseManagedMedia, queueReleasedMedia } from "@/lib/admin/global-media-references";
 import { lockMediaMutation } from "@/lib/admin/media-mutation-lock";
 
 type Context = { params: Promise<{ id: string }> };
@@ -19,7 +19,7 @@ const bodySchema = z.discriminatedUnion("action", [
 async function references(id: string) {
   const asset = await prisma.mediaAsset.findUnique({ where: { id }, include: { references: { include: { product: { select: { id: true, name: true, images: true } } } } } });
   if (!asset) return null;
-  const url = `/api/media/products/${asset.storageKey}`;
+  const url = managedMediaAssetUrl(asset.area as import("@/lib/admin/media-storage").MediaStorageArea, asset.storageKey);
   const products = await prisma.product.findMany({ select: { id: true, name: true, slug: true, images: true } });
   const affected = products.flatMap(product => {
     const images = Array.isArray(product.images) ? product.images.filter((item): item is string => typeof item === "string") : [];
@@ -60,7 +60,7 @@ async function references(id: string) {
     });
   }
   const protectedUrls = await prisma.$transaction(tx => collectProtectedMedia(tx));
-  const protectedByOtherPlacement = [...protectedUrls].some(value => value !== url && parseManagedMedia(value)?.storageKey === asset.storageKey);
+  const protectedByOtherPlacement = [...protectedUrls].some(value => { const media = parseManagedMedia(value); return media !== null && media.url !== url && media.area === asset.area && media.storageKey === asset.storageKey; });
   return { asset, url, affected, untracked, unsupported, otherLocations: [...otherLocations, ...aboutLocations], canDelete: affected.length === 0 && untracked.length === 0 && unsupported.length === 0 && otherLocations.length === 0 && aboutLocations.length === 0 && !asset.folderId && !protectedByOtherPlacement };
 }
 
@@ -79,8 +79,8 @@ export async function POST(req: NextRequest, context: Context) {
     const folderId = parsed.data.folderId;
     if (folderId && !await prisma.mediaFolder.findUnique({ where: { id: folderId }, select: { id: true } })) return NextResponse.json({ error: "Folder not found" }, { status: 404 });
     await prisma.$transaction(async tx => {
-      const asset = await tx.mediaAsset.findUniqueOrThrow({ where: { id }, select: { storageKey: true } });
-      await assertManagedMediaAvailable(tx, `/api/media/products/${asset.storageKey}`);
+      const asset = await tx.mediaAsset.findUniqueOrThrow({ where: { id }, select: { storageKey: true, area: true } });
+      await assertManagedMediaAvailable(tx, managedMediaAssetUrl(asset.area as import("@/lib/admin/media-storage").MediaStorageArea, asset.storageKey));
       await tx.mediaAsset.update({ where: { id }, data: { folderId } });
     });
     return NextResponse.json({ success: true });
@@ -95,7 +95,8 @@ export async function POST(req: NextRequest, context: Context) {
         tx.mediaAsset.findUniqueOrThrow({ where: { id } }),
         tx.product.findUniqueOrThrow({ where: { id: productId }, select: { images: true } }),
       ]);
-      const imageUrl = `/api/media/products/${asset.storageKey}`;
+      if (asset.area !== "products") throw new Error("Only product media can be removed from a product.");
+      const imageUrl = managedMediaAssetUrl(asset.area as import("@/lib/admin/media-storage").MediaStorageArea, asset.storageKey);
       const next = detachImage(product.images, imageUrl);
       await tx.product.update({ where: { id: productId }, data: { images: next.length ? next as Prisma.InputJsonValue : Prisma.JsonNull } });
       await tx.mediaReference.deleteMany({ where: { mediaId: id, productId, placement: "PRODUCT" } });

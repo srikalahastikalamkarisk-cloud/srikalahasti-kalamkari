@@ -188,6 +188,7 @@ export default function HeroManager() {
     try {
       const data = new FormData();
       data.append("file", await prepareImageUpload(file, "hero"));
+      data.append("purpose", "hero");
 
       const res = await fetch("/api/admin/media", {
         method: "POST",

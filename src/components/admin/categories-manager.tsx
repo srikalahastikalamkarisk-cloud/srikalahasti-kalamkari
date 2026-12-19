@@ -983,12 +983,25 @@ export default function CategoriesManager() {
                           onMove={moveCategory}
                           selected={selectedIds.includes(category.id)}
                           onSelect={toggleCategorySelection}
-                          canMoveUp={categories
-                            .filter(c => c.parentId === category.parentId)
-                            .some(c => c.sortOrder < category.sortOrder)}
-                          canMoveDown={categories
-                            .filter(c => c.parentId === category.parentId)
-                            .some(c => c.sortOrder > category.sortOrder)}
+                          canMoveUp={(() => {
+                            const siblings = categories
+                              .filter(c => c.parentId === category.parentId)
+                              .sort((a, b) =>
+                                a.sortOrder - b.sortOrder ||
+                                a.name.localeCompare(b.name)
+                              );
+                            return siblings.findIndex(c => c.id === category.id) > 0;
+                          })()}
+                          canMoveDown={(() => {
+                            const siblings = categories
+                              .filter(c => c.parentId === category.parentId)
+                              .sort((a, b) =>
+                                a.sortOrder - b.sortOrder ||
+                                a.name.localeCompare(b.name)
+                              );
+                            const index = siblings.findIndex(c => c.id === category.id);
+                            return index >= 0 && index < siblings.length - 1;
+                          })()}
                         />
                       ))}
                     </SortableContext>

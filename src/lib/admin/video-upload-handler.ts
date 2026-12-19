@@ -1,11 +1,12 @@
-import { randomUUID } from "node:crypto";
-import { createWriteStream } from "node:fs";
-import { chmod, link, mkdir, mkdtemp, realpath, rm, stat, open } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { createReadStream, createWriteStream } from "node:fs";
+import { chmod, link, mkdir, mkdtemp, realpath, rm, stat, open, unlink } from "node:fs/promises";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/lib/admin-auth";
 import { validOrigin } from "@/lib/admin/origin";
 import { mediaStorageRoot } from "@/lib/admin/media-storage";
+import { prisma } from "@/lib/prisma";
 import { acquireVideoProcessingLock } from "@/lib/admin/video-processing-lock";
 import { VideoProcessingError, logVideoUploadFailure } from "@/lib/admin/video-processing-errors";
 import { pipeline } from "node:stream/promises";
@@ -72,7 +73,41 @@ async function validateMp4(filePath: string, size: number) {
   }
 }
 
+
 type Endpoint = "hero" | "stories";
+
+async function checksumFile(filePath: string) {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(filePath)) {
+    hash.update(chunk);
+  }
+  return hash.digest("hex");
+}
+
+async function ensureRootFolder(name: string) {
+  let folder = await prisma.mediaFolder.findFirst({
+    where: { name, parentId: null },
+    select: { id: true },
+  });
+
+  if (!folder) {
+    try {
+      folder = await prisma.mediaFolder.create({
+        data: { name },
+        select: { id: true },
+      });
+    } catch {
+      folder = await prisma.mediaFolder.findFirst({
+        where: { name, parentId: null },
+        select: { id: true },
+      });
+    }
+  }
+
+  if (!folder) throw new Error("Unable to create media folder");
+  return folder.id;
+}
+
 
 function json(body: Record<string, unknown>, status: number, requestId: string, headers?: HeadersInit) {
   const responseHeaders = new Headers(headers);
@@ -189,6 +224,10 @@ export async function handleAdminVideoUpload(req: NextRequest, endpoint: Endpoin
 
     const filename = `${randomUUID()}.mp4`;
     const target = path.join(resolved, filename);
+    const folderName = endpoint === "stories" ? "Video Stories" : "Hero Sliders";
+    const folderId = await ensureRootFolder(folderName);
+    const checksum = await checksumFile(input);
+
     try {
       await chmod(input, 0o640);
       await link(input, target);
@@ -198,6 +237,23 @@ export async function handleAdminVideoUpload(req: NextRequest, endpoint: Endpoin
         : code === "ENOSPC" ? "storage_space"
           : code === "EACCES" || code === "EPERM" ? "storage_permission" : "internal";
       throw new VideoProcessingError(category, "store", "Uploaded video could not be stored", error);
+    }
+
+    try {
+      await prisma.mediaAsset.create({
+        data: {
+          storageKey: filename,
+          area,
+          filename: file.name.slice(0, 255) || filename,
+          mimeType: "video/mp4",
+          sizeBytes: inputInfo.size,
+          checksum,
+          folderId,
+        },
+      });
+    } catch (error) {
+      await unlink(target).catch(() => undefined);
+      throw new VideoProcessingError("internal", "store", "Media library registration failed", error);
     }
 
     return json({

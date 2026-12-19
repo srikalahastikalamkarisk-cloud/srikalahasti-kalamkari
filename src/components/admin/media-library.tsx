@@ -5,7 +5,8 @@ import { prepareImageUpload } from "@/lib/admin/browser-image-optimizer";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
-  Upload, Search, FolderPlus, FolderOpen,
+  Upload, Search, FolderPlus, FolderOpen, Folder,
+  ChevronDown, ChevronRight,
   Pencil, Trash2, Download, RefreshCw,
   CheckCircle2, Info, ImageIcon, FolderInput,
   Unlink
@@ -13,8 +14,31 @@ import {
 import "./media-library.css";
 
 type Folder = { id: string; name: string; parentId: string | null; _count?: { assets: number; children: number } };
-type Asset = { id: string; filename: string; storageKey: string; sizeBytes: number; photoNumber: string | null; folderId: string | null; folder: { id: string; name: string } | null; references: Array<{ id: string; placement: string; product: { id: string; name: string; slug: string } | null }> };
+type Asset = { id: string; filename: string; storageKey: string; area: string; mimeType: string; sizeBytes: number; photoNumber: string | null; folderId: string | null; folder: { id: string; name: string } | null; references: Array<{ id: string; placement: string; product: { id: string; name: string; slug: string } | null }> };
 type DeletePreview = { products: Array<{ id: string; name: string }>; otherLocations: Array<{ type: string; name: string }>; unsupportedPlacements: string[]; untrackedProductReferences: Array<{ id: string; name: string }>; canDelete: boolean };
+
+function assetUrl(asset: Asset): string {
+  if (asset.area === "our-gallery-images" || asset.area === "our-gallery-videos") {
+    return `/api/media/our-gallery/${asset.storageKey}`;
+  }
+  return `/api/media/${asset.area}/${asset.storageKey}`;
+}
+
+function folderPath(folderId: string, folders: Folder[]): string {
+  const parts: string[] = [];
+  let current = folders.find(folder => folder.id === folderId);
+  let guard = 0;
+
+  while (current && guard < 20) {
+    parts.unshift(current.name);
+    current = current.parentId
+      ? folders.find(folder => folder.id === current!.parentId)
+      : undefined;
+    guard++;
+  }
+
+  return parts.join(" / ");
+}
 
 export default function MediaLibrary() {
   const [assets, setAssets] = useState<Asset[]>([]);
@@ -23,6 +47,7 @@ export default function MediaLibrary() {
   const [loading, setLoading] = useState(true);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [folderId, setFolderId] = useState("");
+  const [expandedFolders, setExpandedFolders] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
@@ -188,6 +213,52 @@ export default function MediaLibrary() {
     setSelected([]);
   }
 
+  function renderFolder(folder: Folder, depth = 0): React.ReactNode {
+    const children = folders.filter(item => item.parentId === folder.id);
+    const expanded = expandedFolders.includes(folder.id);
+    const active = folderId === folder.id;
+
+    return (
+      <div className="skml-tree-node" key={folder.id}>
+        <div className={`skml-tree-row ${active ? "is-active" : ""}`} style={{ paddingLeft: 7 + depth * 15 }}>
+          <button
+            type="button"
+            className="skml-tree-toggle"
+            aria-label={expanded ? "Collapse folder" : "Expand folder"}
+            onClick={() => setExpandedFolders(current =>
+              expanded ? current.filter(id => id !== folder.id) : [...current, folder.id]
+            )}
+          >
+            {children.length
+              ? expanded ? <ChevronDown size={15}/> : <ChevronRight size={15}/>
+              : <span className="skml-tree-spacer"/>}
+          </button>
+          <button
+            type="button"
+            className="skml-tree-select"
+            onClick={() => {
+              setPage(1);
+              setSelected([]);
+              setFolderId(folder.id);
+            }}
+            title={folderPath(folder.id, folders)}
+          >
+            <Folder size={16}/>
+            <span>{folder.name}</span>
+            <small>{folder._count?.assets ?? 0}</small>
+          </button>
+        </div>
+        {expanded && children.length > 0 && (
+          <div className="skml-tree-children">
+            {children.map(child => renderFolder(child, depth + 1))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const rootFolders = folders.filter(folder => !folder.parentId);
+
   return <section className="skml-page">
     <div className="skml-header">
       <div><h1>Media Library</h1><p>Manage uploaded images and their product references.</p></div>
@@ -203,7 +274,7 @@ export default function MediaLibrary() {
           setPage(1);
           setSelected([]);
           setFolderId(event.target.value);
-        }}><option value="">All folders</option>{folders.map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select></div>
+        }}><option value="">All folders</option>{folders.map(folder => <option key={folder.id} value={folder.id}>{folderPath(folder.id, folders)}</option>)}</select></div>
       <button className="skml-btn" onClick={createFolder}><FolderPlus size={16}/>New folder / subfolder</button>
       {folderId && <>{folders.find(folder => folder.id === folderId) && <button onClick={() => void renameFolder(folders.find(folder => folder.id === folderId)!)}><Pencil size={15}/>Rename folder</button>}<button onClick={() => { const folder = folders.find(item => item.id === folderId); if (folder) void deleteFolder(folder); }}><Trash2 size={15}/>Delete folder</button></>}
       <button className="skml-danger" disabled={!selected.length} onClick={() => void bulkDelete()}><Trash2 size={16}/>Delete selected ({selected.length})</button>
@@ -219,19 +290,64 @@ export default function MediaLibrary() {
       </span>
       <span className="skml-count">{loading ? "Loading media…" : `${assets.length} files · Page ${page}`}</span>
     </div>
-    <div className="skml-grid">
+    <div className="skml-browser">
+      <aside className="skml-folder-sidebar">
+        <div className="skml-folder-sidebar-heading">
+          <FolderOpen size={17}/>
+          <strong>Folders</strong>
+        </div>
+        <button
+          type="button"
+          className={`skml-all-folders ${!folderId ? "is-active" : ""}`}
+          onClick={() => {
+            setPage(1);
+            setSelected([]);
+            setFolderId("");
+          }}
+        >
+          <ImageIcon size={16}/>
+          <span>All media</span>
+        </button>
+        <div className="skml-folder-tree">
+          {rootFolders.map(folder => renderFolder(folder))}
+          {!rootFolders.length && <p className="skml-no-folders">No folders yet. Create your first folder.</p>}
+        </div>
+        <button type="button" className="skml-tree-new-folder" onClick={createFolder}>
+          <FolderPlus size={15}/> New folder / subfolder
+        </button>
+      </aside>
+
+      <div className="skml-browser-main">
+        <div className="skml-current-folder">
+          <div>
+            <small>CURRENT LOCATION</small>
+            <strong>{folderId ? folderPath(folderId, folders) : "All media"}</strong>
+          </div>
+          <span>{assets.length} files on this page</span>
+        </div>
+        <div className="skml-grid">
       {assets.map(asset => <article key={asset.id} className={`skml-card ${selected.includes(asset.id) ? "is-selected" : ""}`}>
         <label className="skml-select"><input type="checkbox" checked={selected.includes(asset.id)} onChange={event => setSelected(current => event.target.checked ? [...current, asset.id] : current.filter(id => id !== asset.id))} /> Select</label>
-        <a href={`/api/media/products/${asset.storageKey}`} target="_blank" rel="noreferrer" className="skml-preview"><Image src={`/api/media/products/${asset.storageKey}`} alt={asset.filename} width={320} height={220} loading="lazy" decoding="async" unoptimized className="skml-image" /></a>
+        <a href={assetUrl(asset)} target="_blank" rel="noreferrer" className="skml-preview">
+          {asset.mimeType.startsWith("video/") ? (
+            <video src={assetUrl(asset)} className="skml-image" controls preload="metadata" />
+          ) : (
+            <Image src={assetUrl(asset)} alt={asset.filename} width={320} height={220} loading="lazy" decoding="async" unoptimized className="skml-image" />
+          )}
+        </a>
         <strong className="skml-filename" title={asset.filename}>{asset.filename}</strong>
         <small className="skml-size">{(asset.sizeBytes / 1024).toFixed(0)} KB{asset.photoNumber ? ` · Photo ${asset.photoNumber}` : ""}</small>
+        <div className="skml-asset-folder">
+          <Folder size={13}/>
+          <span>{asset.folderId ? folderPath(asset.folderId, folders) : "All / unfiled"}</span>
+        </div>
         <p className={`skml-usage ${asset.references.length ? "is-used" : ""}`}>{asset.references.length ? `Used by ${asset.references.filter(ref => ref.product).map(ref => ref.product!.name).join(", ")}` : "Unused"}</p>
-        <a href={`/api/media/products/${asset.storageKey}`} download={asset.filename} className="skml-download"><Download size={16}/>Download</a>
-        <label className="skml-move"><span><FolderInput size={15}/>Move to folder</span><select value={asset.folderId ?? ""} onChange={event => void move(asset, event.target.value)}><option value="">All / unfiled</option>{folders.map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select></label>
+        <a href={assetUrl(asset)} download={asset.filename} className="skml-download"><Download size={16}/>Download</a>
+        <label className="skml-move"><span><FolderInput size={15}/>Move to folder</span><select value={asset.folderId ?? ""} onChange={event => void move(asset, event.target.value)}><option value="">All / unfiled</option>{folders.map(folder => <option key={folder.id} value={folder.id}>{folderPath(folder.id, folders)}</option>)}</select></label>
         {asset.references.filter(ref => ref.product).map(ref => <button className="skml-detach" key={ref.id} onClick={() => void removeFromProduct(asset, ref.product!.id)}><Unlink size={15}/>Remove from {ref.product!.name}</button>)}
         <button className="skml-danger skml-delete" onClick={() => void deletePermanently(asset)}><Trash2 size={16}/>Delete permanently</button>
       </article>)}
-    </div>
+        </div>
     <div className="skml-toolbar" style={{ marginTop: 20, justifyContent: "center" }}>
       <button
         className="skml-btn"
@@ -259,5 +375,7 @@ export default function MediaLibrary() {
       <h2>No media found</h2>
       <p>Upload an image or import products with images.</p>
     </div>}
+      </div>
+    </div>
   </section>;
 }

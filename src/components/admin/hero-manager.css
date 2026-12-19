@@ -429,3 +429,18 @@
 }
 
 /* HERO FINAL WHITE NAVY THEME END */
+
+
+/* GREEN THEME - PRIMARY BUTTONS ONLY */
+.sk-admin-theme-root .hero-manager .hero-manager__actions button:first-child,
+.sk-admin-theme-root .hero-manager .hero-manager__empty button {
+  background: var(--skad-primary-button) !important;
+  border-color: var(--skad-accent) !important;
+  color: var(--skad-button-text) !important;
+}
+
+/* Active Store Theme - video placeholder icons */
+.sk-admin-theme-root .hero-manager .hero-manager__type-icon {
+  background: var(--skad-surface-soft) !important;
+  color: var(--skad-primary) !important;
+}

@@ -176,6 +176,7 @@ export default function CustomerGalleryManager() {
     try {
       const body = new FormData();
       body.set("file", await prepareImageUpload(file, "gallery"));
+      body.set("purpose", "customer-gallery");
 
       const response = await fetch("/api/admin/media", {
         method: "POST",

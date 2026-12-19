@@ -22,6 +22,36 @@ function detect(bytes: Uint8Array) {
   return null;
 }
 
+async function ensureMediaFolderPath(names: string[]) {
+  let parentId: string | null = null;
+
+  for (const name of names) {
+    let folder: { id: string } | null = await prisma.mediaFolder.findFirst({
+      where: { name, parentId },
+      select: { id: true },
+    });
+
+    if (!folder) {
+      try {
+        folder = await prisma.mediaFolder.create({
+          data: { name, parentId },
+          select: { id: true },
+        });
+      } catch {
+        folder = await prisma.mediaFolder.findFirst({
+          where: { name, parentId },
+          select: { id: true },
+        });
+      }
+    }
+
+    if (!folder) throw new Error("Unable to create media folder");
+    parentId = folder.id;
+  }
+
+  return parentId;
+}
+
 export async function GET(req: NextRequest) {
   if (!await getCurrentAdmin()) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const q = req.nextUrl.searchParams.get("q")?.trim() ?? "";
@@ -72,8 +102,15 @@ export async function POST(req: NextRequest) {
   const folderId = form?.get("folderId");
   const purpose = form?.get("purpose");
   const isFavicon = purpose === "favicon";
+  const allowedPurposes = [
+    "favicon", "logo", "hero", "about-kalamkari",
+    "about-page", "customer-gallery"
+  ];
   const maxSize = isFavicon ? MAX_FAVICON_BYTES : MAX_SIZE;
-  if (purpose !== null && purpose !== "favicon" && purpose !== "logo") return NextResponse.json({ error: "Invalid upload purpose" }, { status: 400 });
+
+  if (purpose !== null && (typeof purpose !== "string" || !allowedPurposes.includes(purpose))) {
+    return NextResponse.json({ error: "Invalid upload purpose" }, { status: 400 });
+  }
   if (!(file instanceof File) || file.size < 1 || file.size > maxSize) return NextResponse.json({ error: isFavicon ? "Choose a favicon up to 1 MB" : "Choose an image up to 20 MB" }, { status: 400 });
   const bytes: Uint8Array = new Uint8Array(await file.arrayBuffer());
   const favicon = isFavicon ? inspectFaviconImage(bytes, file.type, file.name) : null;
@@ -93,14 +130,47 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ error: "This image is already in the library", assetId: duplicate.id }, { status: 409 });
   }
+  let assignedFolderId: string | null = null;
+
   if (typeof folderId === "string" && folderId) {
-    if (!await prisma.mediaFolder.findUnique({ where: { id: folderId }, select: { id: true } })) return NextResponse.json({ error: "Folder not found" }, { status: 400 });
+    if (!await prisma.mediaFolder.findUnique({ where: { id: folderId }, select: { id: true } })) {
+      return NextResponse.json({ error: "Folder not found" }, { status: 400 });
+    }
+    assignedFolderId = folderId;
+  } else {
+    const folderPaths: Record<string, string[]> = {
+      hero: ["Hero Sliders"],
+      "about-kalamkari": ["About Kalamkari"],
+      "about-page": ["About Page"],
+      "customer-gallery": ["Customer Gallery"],
+      logo: ["Website Settings", "Logo"],
+      favicon: ["Website Settings", "Favicon"],
+    };
+
+    if (typeof purpose === "string" && folderPaths[purpose]) {
+      try {
+        assignedFolderId = await ensureMediaFolderPath(folderPaths[purpose]);
+      } catch {
+        return NextResponse.json({ error: "Unable to create destination folder" }, { status: 500 });
+      }
+    }
   }
+
   const storageKey = `${randomUUID()}.${type.ext}`;
   const directory = path.join(root, "products");
   await writeFile(path.join(directory, storageKey), bytes, { flag: "wx", mode: 0o640 });
   try {
-    const asset = await prisma.mediaAsset.create({ data: { storageKey, filename: file.name.slice(0,255), mimeType: type.mime, sizeBytes: bytes.length, checksum, folderId: typeof folderId === "string" && folderId ? folderId : null } });
+    const asset = await prisma.mediaAsset.create({
+      data: {
+        storageKey,
+        area: "products",
+        filename: file.name.slice(0,255) || storageKey,
+        mimeType: type.mime,
+        sizeBytes: bytes.length,
+        checksum,
+        folderId: assignedFolderId,
+      },
+    });
     return NextResponse.json({
       success: true,
       asset,

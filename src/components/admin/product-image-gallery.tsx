@@ -10,12 +10,14 @@ import {
 
 type Props = {
   images: string[];
+  categoryId: string;
   onChange: (images: string[]) => void;
   onUploadingChange?: (uploading: boolean) => void;
 };
 
 export default function ProductImageGallery({
   images,
+  categoryId,
   onChange,
   onUploadingChange,
 }: Props) {
@@ -27,6 +29,11 @@ export default function ProductImageGallery({
     if (!files?.length || uploading) return;
 
     setError("");
+
+    if (!categoryId) {
+      setError("Please select a category before uploading product images.");
+      return;
+    }
 
     const selected = Array.from(files);
 
@@ -56,6 +63,7 @@ export default function ProductImageGallery({
       for (const file of selected) {
         const body = new FormData();
         body.append("file", await prepareImageUpload(file, "product"));
+        body.append("categoryId", categoryId);
 
         const response = await fetch("/api/admin/products/upload", {
           method: "POST",

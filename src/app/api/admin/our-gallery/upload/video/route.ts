@@ -1,10 +1,11 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, realpath, stat, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, realpath, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/lib/admin-auth";
 import { validOrigin } from "@/lib/admin/origin";
 import { mediaStorageRoot } from "@/lib/admin/media-storage";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
@@ -54,7 +55,52 @@ export async function POST(req: NextRequest) {
     const bytes = Buffer.from(await file.arrayBuffer());
     if (bytes.byteLength !== file.size) return NextResponse.json({ error: "Upload incomplete" }, { status: 400 });
 
-    await writeFile(path.join(resolved, filename), bytes, { flag: "wx", mode: 0o640 });
+    const folderName = "Our Gallery";
+    let folder = await prisma.mediaFolder.findFirst({
+      where: { name: folderName, parentId: null },
+      select: { id: true },
+    });
+
+    if (!folder) {
+      try {
+        folder = await prisma.mediaFolder.create({
+          data: { name: folderName },
+          select: { id: true },
+        });
+      } catch {
+        folder = await prisma.mediaFolder.findFirst({
+          where: { name: folderName, parentId: null },
+          select: { id: true },
+        });
+      }
+    }
+
+    if (!folder) {
+      return NextResponse.json({ error: "Unable to create media folder" }, { status: 500 });
+    }
+
+    const filePath = path.join(resolved, filename);
+    const checksum = createHash("sha256").update(bytes).digest("hex");
+
+    await writeFile(filePath, bytes, { flag: "wx", mode: 0o640 });
+
+    try {
+      await prisma.mediaAsset.create({
+        data: {
+          storageKey: filename,
+          area: "our-gallery-videos",
+          filename: file.name.slice(0, 255) || filename,
+          mimeType: mime,
+          sizeBytes: bytes.byteLength,
+          checksum,
+          folderId: folder.id,
+        },
+      });
+    } catch (error) {
+      await unlink(filePath).catch(() => undefined);
+      throw error;
+    }
+
     return NextResponse.json({
       success: true,
       mediaUrl: `/api/media/our-gallery/${filename}`,

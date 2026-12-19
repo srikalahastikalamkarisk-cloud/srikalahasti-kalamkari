@@ -6,9 +6,101 @@ import { validOrigin } from "@/lib/admin/origin";
 
 const schema = z.object({ id: z.string().optional(), name: z.string().trim().min(1).max(120), parentId: z.string().nullable().optional(), action: z.enum(["create", "rename", "delete"]) });
 
+
+async function ensureFolder(name: string, parentId: string | null) {
+  let folder = await prisma.mediaFolder.findFirst({
+    where: { name, parentId },
+    select: { id: true },
+  });
+
+  if (!folder) {
+    try {
+      folder = await prisma.mediaFolder.create({
+        data: { name, parentId },
+        select: { id: true },
+      });
+    } catch {
+      folder = await prisma.mediaFolder.findFirst({
+        where: { name, parentId },
+        select: { id: true },
+      });
+    }
+  }
+
+  if (!folder) throw new Error("Unable to create folder: " + name);
+  return folder.id;
+}
+
+async function ensureStandardFolders() {
+  const names = [
+    "Products",
+    "Product Categories",
+    "Hero Sliders",
+    "About Kalamkari",
+    "About Page",
+    "Our Gallery",
+    "Video Stories",
+    "Customer Reviews",
+    "Customer Gallery",
+  ];
+
+  const roots = new Map<string, string>();
+
+  for (const name of names) {
+    roots.set(name, await ensureFolder(name, null));
+  }
+
+  const settings = await ensureFolder("Website Settings", null);
+  await ensureFolder("Logo", settings);
+  await ensureFolder("Favicon", settings);
+
+  const categories = await prisma.category.findMany({
+    select: { id: true, name: true, parentId: true },
+    orderBy: { name: "asc" },
+  });
+
+  const categoryFolders = new Map<string, string>();
+  const pending = [...categories];
+
+  while (pending.length) {
+    let progress = false;
+
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const category = pending[i];
+      const parent = category.parentId
+        ? categoryFolders.get(category.parentId)
+        : roots.get("Products");
+
+      if (!parent) continue;
+
+      categoryFolders.set(
+        category.id,
+        await ensureFolder(category.name, parent)
+      );
+
+      pending.splice(i, 1);
+      progress = true;
+    }
+
+    if (!progress) break;
+  }
+}
+
 export async function GET() {
   if (!await getCurrentAdmin()) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  return NextResponse.json({ folders: await prisma.mediaFolder.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { assets: true, children: true } } } }) });
+  try {
+    await ensureStandardFolders();
+    const folders = await prisma.mediaFolder.findMany({
+      orderBy: { name: "asc" },
+      include: { _count: { select: { assets: true, children: true } } },
+    });
+    return NextResponse.json({ folders });
+  } catch {
+    return NextResponse.json(
+      { error: "Unable to initialize or load media folders" },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(req: NextRequest) {

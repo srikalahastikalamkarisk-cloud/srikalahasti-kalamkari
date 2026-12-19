@@ -35,3 +35,9 @@
 .skcm-row input:not([type=checkbox]){flex:1;min-width:120px}
 .skcm-save button{flex:1}
 }
+
+/* Published Store Theme - inner location and social cards */
+.sk-admin-theme-root .skcm .skcm-item {
+  background: var(--skad-surface) !important;
+  border-color: var(--skad-border) !important;
+}

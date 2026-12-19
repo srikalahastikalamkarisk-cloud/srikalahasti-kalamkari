@@ -70,7 +70,7 @@ export default async function AdminDashboard() {
           <section className="skad-welcome">
             <div>
               <div className="skad-eyebrow"><Sparkles size={15}/> YOUR HERITAGE BUSINESS</div>
-              <h1>Welcome back, <em>{admin.name.split(" ")[0]}.</em></h1>
+              <h1>Welcome back, <em>{admin.name.trim()}.</em></h1>
               <p>Manage your collections and keep your store beautifully organised.</p>
             </div>
             <Link href="/" className="skad-outline-action">

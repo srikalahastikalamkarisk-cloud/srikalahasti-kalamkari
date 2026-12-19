@@ -695,6 +695,7 @@ export default function AddProductForm({
       <form onSubmit={submit} className="skpm-panel">
         <ProductImageGallery
           images={form.images}
+          categoryId={form.categoryId}
           onChange={images => update("images", images)}
           onUploadingChange={setImagesUploading}
         />
